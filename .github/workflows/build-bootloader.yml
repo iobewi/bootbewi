@@ -1,0 +1,43 @@
+name: Build bootloader
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  binaries:
+    name: Build ${{ matrix.chip }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        chip: [esp32c3, esp32s3]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@nightly
+        if: matrix.chip == 'esp32c3'
+        with:
+          targets: riscv32imc-unknown-none-elf
+          components: rust-src
+      - uses: esp-rs/xtensa-toolchain@v1.7.0
+        if: matrix.chip == 'esp32s3'
+        with:
+          buildtargets: esp32s3
+          version: '1.98.1.0'
+          default: false
+          override: false
+          github-token: ${{ github.token }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python3 -m pip install esptool==5.5.0
+      - env:
+          CHIP: ${{ matrix.chip }}
+        run: bash scripts/build-bootloader.sh "$CHIP" bootloader-out
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bootbewi-${{ matrix.chip }}-4MB-${{ github.sha }}
+          path: bootloader-out/
+          if-no-files-found: error

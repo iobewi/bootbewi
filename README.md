@@ -1,22 +1,75 @@
 # BootBeWI
 
-Rust bootloader, partitioning and OTA tooling for ESP32.
+ESP32 second-stage bootloader in Rust. It selects and loads an application using the partition table installed in flash.
 
-BootBeWI starts with a reusable second-stage bootloader for ESP32-C3 and ESP32-S3. This repository defines the initial scope. Firmware binaries will be published after qualification.
+## Precompiled binaries
 
-## Boot contract
+The [Bootloader workflow](https://github.com/iobewi/bootbewi/actions/workflows/build-bootloader.yml)
+publishes a package for ESP32-C3 and ESP32-S3. Each package includes
+`bootbewi.bin`, its ELF, and a manifest recording the commit, SHA-256, bootloader
+offset, partition table offset and declared flash capacity. The standard
+packages are DIO images for 4 MiB flash with the table at `0x8000`. Use the
+manifest's offsets when generating the ESP-IDF table and planning installation.
 
-- Build one generic bootloader binary per supported chip. The binary determines where the ESP-IDF partition table is stored in flash.
-- Resolve each product's `partitions.csv` into `partitions.bin`. The bootloader reads and validates the table from flash, then selects the application named by the mandatory `bootdata` partition.
-- A blank `bootdata` can select the only APP partition. A layout with several APP partitions needs an explicit selection. APP subtypes remain available to product tooling.
-- Load the selected ESP image and transfer execution to it. Provide a local build example for configuring a verified bootloader with product-specific trust settings.
+The same binary accepts different CSV layouts within that geometry. At boot
+it reads the table from flash, verifies its ESP-IDF MD5 record, checks bounds,
+alignment, overlaps and unique names, and considers all APP entries regardless
+of subtype. The generic build validates the selected ESP image's structure.
 
-## Tooling
+## Boot selection
 
-Partitioning tools prepare the table, boot selection and a traceable flash plan. OTA tooling provides generic mechanisms to write, verify and select an image. The product owns the deployment policy and the application startup sequence.
+The table requires a DATA partition named `bootdata`, at least 4 KiB. Its
+first 24 bytes are an ESP-independent selector:
 
-## First milestone
+| Offset | Size | Meaning |
+| --- | ---: | --- |
+| 0 | 4 | ASCII `IBD1` |
+| 4 | 16 | Exact APP name, zero-padded if shorter |
+| 20 | 4 | Little-endian CRC-32 (zlib, initial value zero) of bytes 0–19 |
 
-Qualify the same ESP32-S3 `bootloader.bin` with a one-APP layout and a five-APP layout. Record the bootloader SHA-256, resolved tables and boot results. Exercise selection, refusal cases and the size and memory limits before publishing a binary.
+A record filled with `0xff` selects the sole APP. With multiple APP entries,
+initialize the selector explicitly. Unknown names, invalid records, invalid tables
+and refused images stop the boot with a UART0 diagnostic. Each APP keeps its final
+4 KiB sector available for an optional boot proof.
 
-The historical implementation and qualification evidence are available in [rust-ota](https://github.com/iobewi/rust-ota). The [boot selection prototype](https://github.com/iobewi/rust-ota/pull/31) is a reference for the catalog checks and build tooling.
+## Local build
+
+Install the ESP Rust toolchain for S3, or nightly Rust with `rust-src` for C3,
+and `esptool==5.5.0`. Build from the repository root:
+
+```sh
+bash scripts/build-bootloader.sh esp32s3 target/bootbewi-s3
+```
+
+`FLASH_SIZE` selects the value encoded in the image header. The inherited
+ROM adapter uses that value as its flash capacity bound. Choose it to match
+the hardware. The linker enforces the chip's memory windows. The build tool
+rejects an image that would overlap its partition table.
+
+### Optional verified build
+
+Use [the local build example](examples/build-verified.sh) with
+`IOBEWI_BOOT_PINNED_KEYS`, `IOBEWI_BOOT_PRODUCT` and `IOBEWI_BOOT_VARIANTS`
+set for the product. `IOBEWI_BOOT_MIN_SECURITY_VERSION` is optional.
+
+```sh
+bash examples/build-verified.sh esp32s3 target/bootbewi-s3-verified
+```
+
+This example reuses the [IAP1 proof reader and verifier in rust-ota](https://github.com/iobewi/rust-ota/blob/20d8a6601664b746c914fc887c67d712efe50b2a/docs/verified-boot.md).
+The verified S3 example places the table at `0x10000` by default to give the
+verifier more room. Use the resulting manifest's offset. It verifies the
+selected application image using the configured trust settings.
+The table's MD5 and selector's CRC detect corruption. Product provisioning
+controls which table and selector are installed.
+
+## Tests and provenance
+
+`cargo test --locked` exercises both single-APP and multi-APP layouts through the
+same parser and checks refusal of corrupt and invalid layouts. The hardware
+qualification goal is to boot the same S3 binary with one and five APP entries.
+
+The second-stage loader and linker scripts were adapted from the
+[reviewed rust-ota prototype](https://github.com/iobewi/rust-ota/tree/643074294078c7b29c8bebbf6e3ad5df266947bd).
+ROM primitives, image validation and optional proof verification use the pinned
+`rust-ota` libraries.

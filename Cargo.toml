@@ -1,0 +1,42 @@
+[package]
+name = "bootbewi"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.95"
+license = "MIT"
+publish = false
+
+[[bin]]
+name = "bootbewi"
+path = "src/main.rs"
+required-features = ["firmware"]
+test = false
+bench = false
+
+[features]
+firmware = ["dep:esp-hal", "dep:iobewi-esp-boot", "dep:iobewi-esp-console", "dep:iobewi-firmware-image"]
+esp32c3 = ["firmware", "esp-hal/esp32c3", "iobewi-esp-boot/esp32c3", "iobewi-esp-console/esp32c3"]
+esp32s3 = ["firmware", "esp-hal/esp32s3", "iobewi-esp-boot/esp32s3", "iobewi-esp-console/esp32s3"]
+verified-boot = ["firmware", "iobewi-esp-boot/rom-verify", "dep:iobewi-firmware-auth", "dep:iobewi-firmware-bootauth"]
+diag-panic = []
+
+[dependencies]
+md-5 = { version = "0.10", default-features = false }
+esp-hal = { version = "~1.2", default-features = false, features = ["rt"], optional = true }
+iobewi-esp-console = { git = "https://github.com/iobewi/rust-mcu-libs", rev = "79ce788a6bda7b1e31211aedce8e05b97ebd37cc", default-features = false, features = ["primary-uart0"], optional = true }
+iobewi-esp-partitions = { git = "https://github.com/iobewi/rust-mcu-libs", rev = "79ce788a6bda7b1e31211aedce8e05b97ebd37cc", default-features = false }
+iobewi-firmware-layout = { git = "https://github.com/iobewi/rust-mcu-libs", rev = "79ce788a6bda7b1e31211aedce8e05b97ebd37cc" }
+iobewi-esp-boot = { git = "https://github.com/iobewi/rust-ota", rev = "20d8a6601664b746c914fc887c67d712efe50b2a", default-features = false, optional = true }
+iobewi-firmware-image = { git = "https://github.com/iobewi/rust-ota", rev = "20d8a6601664b746c914fc887c67d712efe50b2a", default-features = false, optional = true }
+iobewi-firmware-auth = { git = "https://github.com/iobewi/rust-ota", rev = "20d8a6601664b746c914fc887c67d712efe50b2a", optional = true }
+iobewi-firmware-bootauth = { git = "https://github.com/iobewi/rust-ota", rev = "20d8a6601664b746c914fc887c67d712efe50b2a", optional = true }
+iobewi-firmware-boot = { git = "https://github.com/iobewi/rust-ota", rev = "20d8a6601664b746c914fc887c67d712efe50b2a" }
+
+[profile.bootloader]
+inherits = "release"
+codegen-units = 1
+lto = "fat"
+opt-level = "s"
+panic = "abort"
+debug = 2
+overflow-checks = false
