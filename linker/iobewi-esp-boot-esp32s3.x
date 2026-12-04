@@ -48,6 +48,8 @@
  * The application image is loaded at the bottom of SRAM (0x40370000 /
  * 0x3fc88000 upwards); `main.rs` refuses any segment reaching this window.
  */
+CODE_START = DEFINED(BOOTBEWI_RUNTIME) ? 0x403b8000 : 0x403cb000;
+
 MEMORY
 {
   /* Xtensa's vector table (xtensa-lx-rt's `exception.x`) is a fixed 0x400-byte,
@@ -55,8 +57,8 @@ MEMORY
    * `vectors_seg`; carved off the front of the same IRAM window so the vector
    * table and the naked exception handlers it jumps to (call0, short range)
    * stay adjacent. */
-  vectors_seg (RX)  : ORIGIN = 0x403cb000, LENGTH = 0x400
-  IRAM        (RWX) : ORIGIN = 0x403cb400, LENGTH = 0x9000 - 0x400
+  vectors_seg (RX)  : ORIGIN = CODE_START, LENGTH = 0x400
+  IRAM        (RWX) : ORIGIN = CODE_START + 0x400, LENGTH = 0x403d4000 - (CODE_START + 0x400)
   DRAM        (RW)  : ORIGIN = 0x3fce4000, LENGTH = 0x8000
   RTC_FAST    (RWX) : ORIGIN = 0x600fe000, LENGTH = 0x2000
   /* ESP32-S3's second, larger RTC bank (unlike ESP32-C3, which has only the

@@ -124,3 +124,21 @@ fn valid_md5_does_not_make_an_invalid_geometry_bootable() {
         Some(TableError::Format)
     );
 }
+
+#[test]
+fn the_runtime_can_use_a_data_only_table() {
+    let bytes = table(&[
+        entry("config", 1, 0x40, 0x9000, 0x20000),
+        entry("calibration", 1, 0x81, 0x29000, 0x1000),
+    ]);
+    let layout = bootbewi::PartitionTable::parse(&bytes, FLASH, OFFSET).unwrap();
+    let regions: Vec<_> = layout.entries().collect();
+    assert_eq!(regions.len(), 2);
+    assert_eq!(regions[0].name, "config");
+    assert_eq!(regions[0].size, 0x20000);
+    assert_eq!(regions[1].subtype, 0x81);
+    assert_eq!(
+        Table::parse(&bytes, FLASH, OFFSET).err(),
+        Some(TableError::Bootdata)
+    );
+}

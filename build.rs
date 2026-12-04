@@ -3,8 +3,22 @@ use std::{env, fs, path::PathBuf};
 fn main() {
     let c3 = env::var_os("CARGO_FEATURE_ESP32C3").is_some();
     let s3 = env::var_os("CARGO_FEATURE_ESP32S3").is_some();
+    let runtime = env::var_os("CARGO_FEATURE_RUNTIME_S3").is_some();
+    if c3 != s3 || runtime {
+        flash_geometry(if runtime { 0x20000 } else { 0x8000 });
+    }
+    if runtime {
+        let dir = env::var("CARGO_MANIFEST_DIR").unwrap();
+        println!("cargo:rustc-link-search={dir}/linker");
+        for arg in [
+            "-Wl,--defsym=BOOTBEWI_RUNTIME=1",
+            "-Tiobewi-esp-boot-esp32s3.x",
+        ] {
+            println!("cargo:rustc-link-arg-examples={arg}");
+        }
+        println!("cargo:rerun-if-changed=linker/iobewi-esp-boot-esp32s3.x");
+    }
     if c3 != s3 {
-        flash_geometry();
         let linker = if c3 {
             "iobewi-esp-boot-esp32c3.x"
         } else {
@@ -18,7 +32,7 @@ fn main() {
     verified_boot_config();
 }
 
-fn flash_geometry() {
+fn flash_geometry(default_offset: u32) {
     const VARIABLE: &str = "BOOTBEWI_PARTITION_TABLE_OFFSET";
     println!("cargo:rerun-if-env-changed={VARIABLE}");
     let offset = match env::var(VARIABLE) {
@@ -33,7 +47,7 @@ fn flash_geometry() {
             }
             .expect("partition table offset must be an integer")
         }
-        Err(env::VarError::NotPresent) => 0x8000,
+        Err(env::VarError::NotPresent) => default_offset,
         Err(error) => panic!("{VARIABLE}: {error}"),
     };
     assert!(

@@ -2,6 +2,9 @@
 
 //! Validate the BootBeWI partition table from flash and resolve its boot selection.
 
+#[cfg(feature = "runtime-s3")]
+pub mod runtime;
+
 use iobewi_esp_partitions::raw::{self, RawEntry};
 use iobewi_firmware_image::Partition;
 use iobewi_firmware_layout::{Region, validate_regions};
@@ -70,16 +73,13 @@ pub struct App<'a> {
     pub partition: Partition,
 }
 
-/// The borrowed bytes are a snapshot. All regions are checked before any
-/// address from the table is used for a flash read.
-pub struct Table<'a> {
+/// A validated view of the partition table installed in flash.
+pub struct PartitionTable<'a> {
     bytes: &'a [u8; TABLE_LEN],
     entry_count: usize,
-    bootdata: u32,
-    sole_app: Option<RawEntry<'a>>,
 }
 
-impl<'a> Table<'a> {
+impl<'a> PartitionTable<'a> {
     pub fn parse(
         bytes: &'a [u8; TABLE_LEN],
         flash_size: u32,
@@ -114,10 +114,6 @@ impl<'a> Table<'a> {
         let entries = || raw::entries(bytes).map_err(|_| TableError::Format);
         let mut regions = [Region { offset: 0, size: 0 }; TABLE_LEN / ENTRY_LEN];
         let mut count = 0;
-        let mut bootdata = None;
-        let mut first_app = None;
-        let mut multiple_apps = false;
-
         for (index, entry) in entries()?.enumerate() {
             if entry.label.is_empty()
                 || entries()?
@@ -143,30 +139,16 @@ impl<'a> Table<'a> {
             };
             count += 1;
 
-            if entry.label == "bootdata" {
-                if entry.kind != 1 || entry.size < SECTOR {
-                    return Err(TableError::Bootdata);
-                }
-                bootdata = Some(entry.offset);
-            }
-            if entry.kind == 0 {
-                if !entry.offset.is_multiple_of(0x10000) || entry.size <= SECTOR {
-                    return Err(TableError::Geometry);
-                }
-                multiple_apps |= first_app.is_some();
-                first_app = Some(entry);
+            if entry.kind == 0 && (!entry.offset.is_multiple_of(0x10000) || entry.size <= SECTOR) {
+                return Err(TableError::Geometry);
             }
         }
 
         validate_regions(&regions[..count], flash_size, SECTOR)
             .map_err(|_| TableError::Geometry)?;
-        let bootdata = bootdata.ok_or(TableError::Bootdata)?;
-        let app = first_app.ok_or(TableError::NoApp)?;
         Ok(Self {
             bytes,
             entry_count: count,
-            bootdata,
-            sole_app: (!multiple_apps).then_some(app),
         })
     }
 
@@ -191,6 +173,53 @@ impl<'a> Table<'a> {
     pub const fn bytes(&self) -> &'a [u8; TABLE_LEN] {
         self.bytes
     }
+}
+
+/// A partition layout with the selector and application required by the loader.
+pub struct Table<'a> {
+    layout: PartitionTable<'a>,
+    bootdata: u32,
+    sole_app: Option<RawEntry<'a>>,
+}
+
+impl<'a> Table<'a> {
+    pub fn parse(
+        bytes: &'a [u8; TABLE_LEN],
+        flash_size: u32,
+        table_offset: u32,
+    ) -> Result<Self, TableError> {
+        let layout = PartitionTable::parse(bytes, flash_size, table_offset)?;
+        let mut bootdata = None;
+        let mut apps = 0;
+        let mut first_app = None;
+        for entry in raw::entries(bytes).map_err(|_| TableError::Format)? {
+            if entry.label == "bootdata" {
+                if entry.kind != 1 || entry.size < SECTOR {
+                    return Err(TableError::Bootdata);
+                }
+                bootdata = Some(entry.offset);
+            }
+            if entry.kind == 0 {
+                first_app = Some(entry);
+                apps += 1;
+            }
+        }
+        let bootdata = bootdata.ok_or(TableError::Bootdata)?;
+        let app = first_app.ok_or(TableError::NoApp)?;
+        Ok(Self {
+            layout,
+            bootdata,
+            sole_app: (apps == 1).then_some(app),
+        })
+    }
+
+    pub fn entries(&self) -> impl Iterator<Item = Entry<'a>> {
+        self.layout.entries()
+    }
+
+    pub const fn bytes(&self) -> &'a [u8; TABLE_LEN] {
+        self.layout.bytes()
+    }
 
     pub const fn bootdata_offset(&self) -> u32 {
         self.bootdata
@@ -212,7 +241,7 @@ impl<'a> Table<'a> {
                 return Err(SelectionError::InvalidRecord);
             }
             // The snapshot is immutable and was checked by parse().
-            raw::entries(self.bytes)
+            raw::entries(self.layout.bytes())
                 .map_err(|_| SelectionError::UnknownApp)?
                 .find(|e| e.kind == 0 && e.label.as_bytes() == &name[..end])
                 .ok_or(SelectionError::UnknownApp)?

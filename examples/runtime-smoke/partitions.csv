@@ -1,0 +1,2 @@
+# Name, Type, SubType, Offset, Size, Flags
+config,data,0x40,0x21000,128K,

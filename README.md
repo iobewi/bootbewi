@@ -61,6 +61,17 @@ flash capacity and table offset to `Table::parse()`. The resulting
 `Table::entries()` yields every name, type, subtype, offset, size and flag.
 Applications read the same authoritative `partitions.bin` as the bootloader.
 
+## Single-image runtime for S3
+
+The [runtime smoke firmware](examples/runtime-smoke/README.md) puts BootBeWI
+startup and product code in one ROM-loadable image. The product declares its
+ConfigSpace region and the spaces it needs, then passes its entry function to
+`runtime::run()`. BootBeWI initializes the flash owner, validates the table
+through `PartitionTable::parse()`, mounts ConfigSpace and gives the product
+the table and a ConfigManager. The smoke layout contains only a DATA entry
+for configuration. The runtime initializes that store on wholly erased flash;
+it reports other mount failures.
+
 ## Local build
 
 Install the ESP Rust toolchain for S3, or nightly Rust with `rust-src` for C3,
