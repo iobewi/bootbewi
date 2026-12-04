@@ -52,9 +52,11 @@ rebuilt from the validated table. A flash I/O error stops the boot with a
 diagnostic. Boot selection always uses the source table in flash.
 
 The snapshot retains the original byte order, names, types, subtypes, offsets,
-sizes and flags. `Table::parse` and `Table::entries` expose those fields once the
-snapshot is read. The separate application-side ConfigSpace client will own
-reading the persisted record. The bootloader workspace owns the ConfigSpace core.
+sizes and flags. Applications use the existing ConfigSpace API to mount
+`boot-config` and load `bootbewi.partitions`. `Table::parse` and
+`Table::entries` expose the fields once the snapshot is read. BootBeWI owns
+publication of the snapshot. The application-side flash adapter and integration
+example remain to be implemented.
 
 ## Local build
 
