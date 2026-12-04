@@ -468,9 +468,9 @@ mod tests {
     }
 
     // Maintainer decision: continue development with the known upstream defect.
-    // Keep the failing qualification runnable with --ignored; tracked in #70.
+    // Keep the failing qualification runnable with --ignored; tracked in #2.
     #[test]
-    #[ignore = "Known EKV power-fail defect; maintainer-approved deferral: https://github.com/iobewi/rust-mcu-libs/issues/70"]
+    #[ignore = "Known EKV power-fail defect; maintainer-approved deferral: https://github.com/iobewi/bootbewi/issues/2"]
     fn power_fail_qualification() {
         profile();
         cuts().unwrap();
@@ -700,6 +700,31 @@ mod tests {
             assert!(p.index() < self.1);
             self.0.write(p, o, b).await
         }
+    }
+    #[test]
+    fn configspace_supports_maximum_record_through_remount() {
+        use bootbewi_config_space::storage::MAX_PAYLOAD;
+
+        const SPACES: &[SpaceSpec] = &[SpaceSpec::new("max", MAX_PAYLOAD)];
+        let mem = Memory::new();
+        let store = Store::new(Limited(mem.clone(), 40), 1, SPACES).unwrap();
+        run(store.format()).unwrap();
+
+        let payload = vec![0x5a; MAX_PAYLOAD];
+        let backend = store.backend();
+        assert_eq!(run(backend.commit("max", &payload)).unwrap(), 1);
+        assert_eq!(run(backend.commit("max", &[])).unwrap(), 2);
+        assert_eq!(run(backend.commit("max", &payload)).unwrap(), 3);
+        drop(store);
+
+        let store = Store::new(Limited(mem, 40), 2, SPACES).unwrap();
+        run(store.mount()).unwrap();
+        let backend = store.backend();
+        let snapshot = run(backend.load("max")).unwrap().unwrap();
+        assert_eq!(snapshot.generation, 3);
+        assert_eq!(snapshot.data, payload);
+        assert_eq!(run(backend.clear("max")).unwrap(), 4);
+        assert!(run(backend.load("max")).unwrap().is_none());
     }
     #[test]
     fn configspace_minimum_region_recycles_and_rejects_overcommit() {

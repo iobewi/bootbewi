@@ -1,7 +1,7 @@
 //! ConfigSpace persistence on EKV, using its upstream Flash trait directly.
-//! Power-fail recovery has the known limitation tracked in issue #70.
+//! Power-fail recovery has the known limitation tracked in BootBeWI issue #2.
 use crate::{Budget, ConfigBackend, Snapshot};
-use alloc::{vec, vec::Vec};
+use alloc::vec::Vec;
 use ekv::{Database, flash::Flash};
 use embassy_sync::{blocking_mutex::raw::CriticalSectionRawMutex, mutex::Mutex};
 
@@ -38,6 +38,7 @@ pub enum Error<E> {
     Format(ekv::FormatError<E>),
     Cursor(ekv::CursorError<E>),
     Database(ekv::Error<E>),
+    Allocation,
     InvalidSpace,
     TooLarge,
     Corrupt,
@@ -100,14 +101,11 @@ fn decode(raw: &[u8]) -> Result<(u64, bool, &[u8]), ()> {
     }
     Ok((generation, raw[12] == 1, &raw[HEADER..]))
 }
-fn encode(generation: u64, present: bool, payload: &[u8]) -> Vec<u8> {
-    let mut raw = Vec::with_capacity(HEADER + payload.len());
-    raw.extend_from_slice(MAGIC);
-    raw.extend_from_slice(&generation.to_le_bytes());
-    raw.push(u8::from(present));
-    raw.extend_from_slice(&[0; 3]);
-    raw.extend_from_slice(payload);
-    raw
+fn record_buffer<E>(len: usize) -> Result<Vec<u8>, Error<E>> {
+    let mut raw = Vec::new();
+    raw.try_reserve_exact(len).map_err(|_| Error::Allocation)?;
+    raw.resize(len, 0);
+    Ok(raw)
 }
 impl<F: Flash> Store<F> {
     /// Check profile, geometry and the full manifest before any flash I/O.
@@ -171,7 +169,7 @@ impl<F: Flash> Store<F> {
         let tx = self.db.read_transaction().await;
         let mut cursor = tx.read_all().await.map_err(Error::Database)?;
         let mut key = [0u8; 64];
-        let mut value = vec![0; 8192];
+        let mut value = record_buffer(HEADER + MAX_PAYLOAD)?;
         while let Some((k, v)) = cursor
             .next(&mut key, &mut value)
             .await
@@ -190,20 +188,14 @@ impl<F: Flash> Store<F> {
         }
         Ok(())
     }
-    async fn read_raw(&self, name: &str) -> Result<Option<Vec<u8>>, Error<F::Error>> {
-        let spec = self
-            .specs
-            .iter()
-            .find(|s| s.name == name)
-            .ok_or(Error::InvalidSpace)?;
-        let mut value = vec![0; HEADER + spec.max_bytes];
+    async fn read_raw(
+        &self,
+        name: &str,
+        value: &mut [u8],
+    ) -> Result<Option<usize>, Error<F::Error>> {
         let tx = self.db.read_transaction().await;
-        match tx.read(name.as_bytes(), &mut value).await {
-            Ok(n) => {
-                value.truncate(n);
-                decode(&value).map_err(|_| Error::Corrupt)?;
-                Ok(Some(value))
-            }
+        match tx.read(name.as_bytes(), value).await {
+            Ok(n) => Ok(Some(n)),
             Err(ekv::ReadError::KeyNotFound) => Ok(None),
             Err(e) => Err(Error::Read(e)),
         }
@@ -223,21 +215,33 @@ impl<F: Flash> Store<F> {
             return Err(Error::TooLarge);
         }
         let _writer = self.writer.lock().await;
-        let generation = match self.read_raw(name).await? {
-            Some(raw) => decode(&raw)
+        // Reserve once before writing. Readback reuses this buffer after commit.
+        let mut raw = record_buffer(HEADER + spec.max_bytes)?;
+        let generation = match self.read_raw(name, &mut raw).await? {
+            Some(n) => decode(&raw[..n])
                 .map_err(|_| Error::Corrupt)?
                 .0
                 .checked_add(1)
                 .ok_or(Error::GenerationOverflow)?,
             None => 1,
         };
-        let raw = encode(generation, present, payload);
+        raw[..4].copy_from_slice(MAGIC);
+        raw[4..12].copy_from_slice(&generation.to_le_bytes());
+        raw[12] = u8::from(present);
+        raw[13..HEADER].fill(0);
+        let record_len = HEADER + payload.len();
+        raw[HEADER..record_len].copy_from_slice(payload);
         let mut tx = self.db.write_transaction().await;
-        tx.write(name.as_bytes(), &raw)
+        tx.write(name.as_bytes(), &raw[..record_len])
             .await
             .map_err(Error::Write)?;
         tx.commit().await.map_err(Error::Commit)?;
-        if self.read_raw(name).await?.as_deref() != Some(raw.as_slice()) {
+        let read_back = self
+            .read_raw(name, &mut raw)
+            .await?
+            .map(|n| decode(&raw[..n]).map_err(|_| Error::Corrupt))
+            .transpose()?;
+        if read_back != Some((generation, present, payload)) {
             return Err(Error::ReadBack);
         }
         Ok(generation)
@@ -262,13 +266,24 @@ impl<F: Flash> ConfigBackend for EkvBackend<'_, F> {
         units(space, spec.max_bytes)
     }
     async fn load(&self, space: &str) -> Result<Option<Snapshot>, Self::Error> {
-        let Some(raw) = self.store.read_raw(space).await? else {
+        let spec = self
+            .store
+            .specs
+            .iter()
+            .find(|s| s.name == space)
+            .ok_or(Error::InvalidSpace)?;
+        let mut raw = record_buffer(HEADER + spec.max_bytes)?;
+        let Some(n) = self.store.read_raw(space, &mut raw).await? else {
             return Ok(None);
         };
-        let (generation, present, data) = decode(&raw).map_err(|_| Error::Corrupt)?;
-        Ok(present.then(|| Snapshot {
-            generation,
-            data: data.to_vec(),
+        let (generation, present, _) = decode(&raw[..n]).map_err(|_| Error::Corrupt)?;
+        Ok(present.then(|| {
+            raw.copy_within(HEADER..n, 0);
+            raw.truncate(n - HEADER);
+            Snapshot {
+                generation,
+                data: raw,
+            }
         }))
     }
     async fn commit(&self, space: &str, data: &[u8]) -> Result<u64, Self::Error> {
