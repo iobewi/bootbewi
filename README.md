@@ -33,6 +33,20 @@ initialize the selector explicitly. Unknown names, invalid records, invalid tabl
 and refused images stop the boot with a UART0 diagnostic. Each APP keeps its final
 4 KiB sector available for an optional boot proof.
 
+## Flash access
+
+The workspace's `iobewi-esp-flash` crate owns physical flash operations. BootBeWI
+takes one ROM-backed `BootFlash` for reading, programming and erasing during
+boot. ConfigSpace borrows that owner and bounds its requests to the selected
+storage region. Programming and erasing pass through the owner, which checks
+alignment and flash bounds before calling the ROM.
+
+For applications, the same crate exposes a single shared flash owner through
+its `esp32c3` or `esp32s3` feature. The application backend uses an exclusive
+flash peripheral and serializes access to it. Its NOR programming operation
+writes in place and leaves sector erasure explicit. The bootloader selects
+`boot-rom` and uses only the ROM backend.
+
 ## ConfigSpace
 
 ConfigSpace is the workspace's generic persistent store for bootloader and
@@ -122,10 +136,12 @@ format version.
 | [`iobewi-firmware-image`](crates/image) | ESP application image validation and shared region and checksum primitives |
 | [`iobewi-firmware-auth`](crates/auth) | Signed manifest format and trust checks |
 | [`iobewi-firmware-bootauth`](crates/bootauth) | Reading and verifying the proof at the end of the selected APP partition |
+| [`iobewi-esp-flash`](crates/flash) | Exclusive physical flash access in the bootloader and applications |
 | [`iobewi-config-space`](crates/config-space) | Generic persistent storage for named component data on EKV |
 
 The workspace owns ConfigSpace core, imported from
 [`rust-mcu-libs` at `79ce788`](https://github.com/iobewi/rust-mcu-libs/tree/79ce788a6bda7b1e31211aedce8e05b97ebd37cc/common/config/space).
+The application flash owner also comes from this revision of `rust-mcu-libs`.
 `rust-mcu-libs` still provides low-level partition decoding, physical region
 checks and the console.
 
