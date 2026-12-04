@@ -12,8 +12,8 @@
  * the IRAM alias, data and the stack in the DRAM alias, and the two regions
  * below are chosen so they do NOT cover the same physical bytes:
  *
- *   vectors_seg 0x403cb000..0x403cb400, IRAM 0x403cb400..0x403d4000   (36 KiB of code)
- *     <-> DRAM alias 0x3fcdb000..0x3fce4000
+ *   vectors_seg 0x403bf000..0x403bf400, IRAM 0x403bf400..0x403d4000
+ *     <-> DRAM alias 0x3fccf000..0x3fce4000
  *   DRAM 0x3fce4000..0x3fcec000  (data, bss, stack growing down from the end)
  *
  * 36 KiB is enough for both profiles (issue #91, measured on the linked images: the unsigned
@@ -55,8 +55,8 @@ MEMORY
    * `vectors_seg`; carved off the front of the same IRAM window so the vector
    * table and the naked exception handlers it jumps to (call0, short range)
    * stay adjacent. */
-  vectors_seg (RX)  : ORIGIN = 0x403cb000, LENGTH = 0x400
-  IRAM        (RWX) : ORIGIN = 0x403cb400, LENGTH = 0x9000 - 0x400
+  vectors_seg (RX)  : ORIGIN = 0x403bf000, LENGTH = 0x400
+  IRAM        (RWX) : ORIGIN = 0x403bf400, LENGTH = 0x15000 - 0x400
   DRAM        (RW)  : ORIGIN = 0x3fce4000, LENGTH = 0x8000
   RTC_FAST    (RWX) : ORIGIN = 0x600fe000, LENGTH = 0x2000
   /* ESP32-S3's second, larger RTC bank (unlike ESP32-C3, which has only the

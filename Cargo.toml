@@ -7,7 +7,7 @@ license = "MIT"
 publish = false
 
 [workspace]
-members = ["crates/esp-boot", "crates/image", "crates/auth", "crates/bootauth"]
+members = ["crates/esp-boot", "crates/image", "crates/auth", "crates/bootauth", "crates/config-space"]
 resolver = "3"
 
 [workspace.package]
@@ -26,13 +26,17 @@ test = false
 bench = false
 
 [features]
-firmware = ["dep:esp-hal", "dep:iobewi-esp-boot", "dep:iobewi-esp-console"]
-esp32c3 = ["firmware", "esp-hal/esp32c3", "iobewi-esp-boot/esp32c3", "iobewi-esp-console/esp32c3"]
-esp32s3 = ["firmware", "esp-hal/esp32s3", "iobewi-esp-boot/esp32s3", "iobewi-esp-console/esp32s3"]
+firmware = ["partition-store", "dep:esp-alloc", "dep:esp-hal", "dep:iobewi-esp-boot", "dep:iobewi-esp-console"]
+partition-store = ["dep:iobewi-config-space", "dep:ekv"]
+esp32c3 = ["firmware", "esp-alloc/esp32c3", "esp-hal/esp32c3", "iobewi-esp-boot/esp32c3", "iobewi-esp-console/esp32c3"]
+esp32s3 = ["firmware", "esp-alloc/esp32s3", "esp-hal/esp32s3", "iobewi-esp-boot/esp32s3", "iobewi-esp-console/esp32s3"]
 verified-boot = ["firmware", "iobewi-esp-boot/rom-verify", "dep:iobewi-firmware-auth", "dep:iobewi-firmware-bootauth"]
 diag-panic = []
 
 [dependencies]
+ekv = { version = "=1.0.0", default-features = false, optional = true }
+esp-alloc = { version = "~0.11", default-features = false, features = ["global-allocator", "compat"], optional = true }
+iobewi-config-space = { path = "crates/config-space", optional = true }
 md-5 = { version = "0.10", default-features = false }
 esp-hal = { version = "~1.2", default-features = false, features = ["rt"], optional = true }
 iobewi-esp-console = { git = "https://github.com/iobewi/rust-mcu-libs", rev = "79ce788a6bda7b1e31211aedce8e05b97ebd37cc", default-features = false, features = ["primary-uart0"], optional = true }
@@ -42,6 +46,9 @@ iobewi-esp-boot = { path = "crates/esp-boot", optional = true }
 iobewi-firmware-image = { path = "crates/image" }
 iobewi-firmware-auth = { path = "crates/auth", optional = true }
 iobewi-firmware-bootauth = { path = "crates/bootauth", optional = true }
+
+[dev-dependencies]
+critical-section = { version = "1.2", features = ["std"] }
 
 [profile.bootloader]
 inherits = "release"

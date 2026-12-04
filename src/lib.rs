@@ -1,6 +1,9 @@
 #![no_std]
 
-//! Validate an ESP-IDF partition table from flash and resolve its boot selection.
+//! Validate the BootBeWI partition table from flash and resolve its boot selection.
+
+#[cfg(feature = "partition-store")]
+pub mod partition_store;
 
 use iobewi_esp_partitions::raw::{self, RawEntry};
 use iobewi_firmware_image::Partition;
@@ -26,7 +29,7 @@ pub enum TableError {
 impl TableError {
     pub const fn message(&self) -> &'static str {
         match self {
-            Self::Format => "invalid ESP-IDF table",
+            Self::Format => "invalid partition table",
             Self::Digest => "invalid table MD5",
             Self::DuplicateName => "empty or duplicate partition name",
             Self::Geometry => "invalid partition region",
@@ -54,6 +57,17 @@ impl SelectionError {
     }
 }
 
+/// An entry in the complete partition table.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Entry<'a> {
+    pub name: &'a str,
+    pub kind: u8,
+    pub subtype: u8,
+    pub offset: u32,
+    pub size: u32,
+    pub flags: u32,
+}
+
 pub struct App<'a> {
     pub name: &'a str,
     pub partition: Partition,
@@ -63,6 +77,7 @@ pub struct App<'a> {
 /// address from the table is used for a flash read.
 pub struct Table<'a> {
     bytes: &'a [u8; TABLE_LEN],
+    entry_count: usize,
     bootdata: u32,
     sole_app: Option<RawEntry<'a>>,
 }
@@ -152,9 +167,32 @@ impl<'a> Table<'a> {
         let app = first_app.ok_or(TableError::NoApp)?;
         Ok(Self {
             bytes,
+            entry_count: count,
             bootdata,
             sole_app: (!multiple_apps).then_some(app),
         })
+    }
+
+    /// Return every entry in table order, with raw type, subtype and flags.
+    pub fn entries(&self) -> impl Iterator<Item = Entry<'a>> {
+        self.bytes.as_chunks::<ENTRY_LEN>().0[..self.entry_count]
+            .iter()
+            .map(|record| {
+                let name = &record[12..28];
+                let end = name.iter().position(|&b| b == 0).unwrap_or(name.len());
+                Entry {
+                    name: core::str::from_utf8(&name[..end]).expect("validated label"),
+                    kind: record[2],
+                    subtype: record[3],
+                    offset: u32::from_le_bytes(record[4..8].try_into().unwrap()),
+                    size: u32::from_le_bytes(record[8..12].try_into().unwrap()),
+                    flags: u32::from_le_bytes(record[28..32].try_into().unwrap()),
+                }
+            })
+    }
+
+    pub const fn bytes(&self) -> &'a [u8; TABLE_LEN] {
+        self.bytes
     }
 
     pub const fn bootdata_offset(&self) -> u32 {
