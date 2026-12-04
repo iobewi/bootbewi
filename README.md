@@ -9,7 +9,7 @@ publishes a package for ESP32-C3 and ESP32-S3. Each package includes
 `bootbewi.bin`, its ELF, and a manifest recording the commit, SHA-256, bootloader
 offset, partition table offset and declared flash capacity. The standard
 packages are DIO images for 4 MiB flash with the BootBeWI partition table at
-`0x16000`. Use the manifest's offsets when generating `partitions.bin` from
+`0x8000`. Use the manifest's offsets when generating `partitions.bin` from
 `partitions.csv` and planning installation.
 
 The same binary accepts different CSV layouts within that geometry. At boot
@@ -36,10 +36,9 @@ and refused images stop the boot with a UART0 diagnostic. Each APP keeps its fin
 ## Flash access
 
 The workspace's `iobewi-esp-flash` crate owns physical flash operations. BootBeWI
-takes one ROM-backed `BootFlash` for reading, programming and erasing during
-boot. ConfigSpace borrows that owner and bounds its requests to the selected
-storage region. Programming and erasing pass through the owner, which checks
-alignment and flash bounds before calling the ROM.
+takes one ROM-backed `BootFlash` to read the table and application image.
+The flash owner's programming and erase APIs check alignment and flash bounds
+before calling the ROM.
 
 For applications, the same crate exposes a single shared flash owner through
 its `esp32c3` or `esp32s3` feature. The application backend uses an exclusive
@@ -54,34 +53,13 @@ application data. A component declares a named space and a byte budget, then
 uses the same API to load, commit or clear its value. Each component owns the
 meaning and encoding of its bytes.
 
-### BootBeWI partition snapshot
+## Reading the partition table from an application
 
-The bootloader is one user of ConfigSpace. It keeps its regenerable partition
-snapshot in a dedicated store so recovery can rebuild that store independently
-of persistent application settings.
-
-Every layout must include a dedicated unencrypted DATA partition named
-`boot-config`, subtype `0x40`, with 32 to 256 aligned 4 KiB sectors. The
-partition is located using the validated table. A 128 KiB region is enough for
-the published table.
-
-```csv
-boot-config,data,0x40,,128K,
-```
-
-Before handing control to the selected application, BootBeWI mounts that region
-as ConfigSpace and stores the complete validated `partitions.bin` snapshot under
-`bootbewi.partitions`. An identical value skips the commit. A missing or
-different value is replaced. An unformatted or corrupt dedicated store is
-rebuilt from the validated table. A flash I/O error stops the boot with a
-diagnostic. Boot selection always uses the source table in flash.
-
-The snapshot retains the original byte order, names, types, subtypes, offsets,
-sizes and flags. Applications use the existing ConfigSpace API to mount
-`boot-config` and load `bootbewi.partitions`. `Table::parse` and
-`Table::entries` expose the fields once the snapshot is read. BootBeWI owns
-publication of the snapshot. The application-side flash adapter and integration
-example remain to be implemented.
+Read `bootbewi::TABLE_LEN` bytes at the partition table offset recorded in the
+bootloader manifest, using the application flash owner. Pass the bytes, actual
+flash capacity and table offset to `Table::parse()`. The resulting
+`Table::entries()` yields every name, type, subtype, offset, size and flag.
+Applications read the same authoritative `partitions.bin` as the bootloader.
 
 ## Local build
 
@@ -97,8 +75,6 @@ ROM adapter uses that value as its flash capacity bound. Choose it to match
 the hardware. The linker enforces the chip's memory windows. The build tool
 rejects an image that would overlap its partition table.
 `BOOTBEWI_PARTITION_TABLE_OFFSET` overrides the packaged table address.
-On C3, the larger bootloader reserves SRAM from `0x3FCC0000` upwards in the
-boot region. Application RAM segments must fit below it.
 
 ### Optional verified build
 
@@ -112,7 +88,7 @@ bash examples/build-verified.sh esp32s3 target/bootbewi-s3-verified
 
 This example uses the [application boot proof](crates/bootauth/src/boot_proof.rs)
 stored in the last sector of the selected APP partition.
-The verified build uses the same default table address as the standard build.
+The verified S3 example places the table at `0x10000` by default.
 It verifies the selected application image using the configured trust settings.
 The table's MD5 and selector's CRC detect corruption. Product provisioning
 controls which table and selector are installed.
@@ -146,7 +122,7 @@ The application flash owner also comes from this revision of `rust-mcu-libs`.
 checks and the console.
 
 The host CI covers single-APP and multi-APP selection, ESP image validation,
-signed proofs, the ROM SHA adapter model, and ConfigSpace publication on
+signed proofs, the ROM SHA adapter model, and ConfigSpace persistence on
 simulated NOR flash. The hardware qualification goal
 is to boot the same S3 binary with one and five APP entries.
 

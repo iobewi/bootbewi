@@ -9,7 +9,7 @@ permissions:
   contents: read
 
 env:
-  HOST_FEATURES: partition-store,iobewi-firmware-auth/host-sign,iobewi-firmware-bootauth/host-sign,iobewi-firmware-bootauth/soft-sha256,iobewi-esp-boot/rom-verify,iobewi-esp-flash/boot-rom
+  HOST_FEATURES: iobewi-firmware-auth/host-sign,iobewi-firmware-bootauth/host-sign,iobewi-firmware-bootauth/soft-sha256,iobewi-esp-boot/rom-verify,iobewi-esp-flash/boot-rom
 
 jobs:
   host:

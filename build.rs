@@ -33,7 +33,7 @@ fn flash_geometry() {
             }
             .expect("partition table offset must be an integer")
         }
-        Err(env::VarError::NotPresent) => 0x16000,
+        Err(env::VarError::NotPresent) => 0x8000,
         Err(error) => panic!("{VARIABLE}: {error}"),
     };
     assert!(

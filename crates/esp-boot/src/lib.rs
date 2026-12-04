@@ -18,7 +18,7 @@ pub const MEMORY_MAP: iobewi_firmware_image::esp::MemoryMap =
         dram: 0x3fc80000..0x3fce0000,
         rtc: 0x50000000..0x50002000,
         sram_alias_offset: 0x00700000,
-        boot_window: 0x3fcc0000..0x3fce0000,
+        boot_window: 0x3fccb000..0x3fce0000,
         mmu_page: 0x10000,
     };
 #[cfg(feature = "esp32s3")]

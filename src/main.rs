@@ -7,13 +7,7 @@ compile_error!("select a supported ESP boot target feature");
 #[cfg(all(feature = "esp32c3", feature = "esp32s3"))]
 compile_error!("select exactly one ESP boot target feature");
 
-mod config_flash;
-
 use bootbewi::{BOOTDATA_LEN, SelectionError, TABLE_LEN, Table, TableError};
-use core::{
-    pin::pin,
-    task::{Context, Poll, Waker},
-};
 use iobewi_esp_boot::hw;
 use iobewi_esp_console::{Console as _, Primary};
 use iobewi_esp_flash::boot::{BootFlash, FlashError};
@@ -73,7 +67,6 @@ enum BootError {
     #[cfg(feature = "verified-boot")]
     InvalidLayout,
     PartitionTable(TableError),
-    ConfigSpace(bootbewi::partition_store::PublishError),
     Selection(SelectionError),
     Image(u32),
     Mmu(i32),
@@ -201,16 +194,6 @@ fn boot() -> Result<core::convert::Infallible, BootError> {
     let map = memory_map();
     #[cfg(feature = "verified-boot")]
     verify(&mut flash, app.partition, &map)?;
-    // ROM I/O completes inline and this stage owns every ConfigSpace lock.
-    let mut context = Context::from_waker(Waker::noop());
-    match pin!(config_flash::publish(&mut flash, &table)).poll(&mut context) {
-        Poll::Ready(result) => result.map_err(BootError::ConfigSpace)?,
-        Poll::Pending => {
-            return Err(BootError::ConfigSpace(
-                bootbewi::partition_store::PublishError::Record,
-            ));
-        }
-    }
     load(&mut flash, app.partition, &map)
 }
 
@@ -324,16 +307,6 @@ fn report(e: &BootError) {
         #[cfg(feature = "verified-boot")]
         BootError::InvalidLayout => log!("boot: FAILED invalid trust settings"),
         BootError::PartitionTable(error) => log!("boot: FAILED partition table: ", error.message()),
-        BootError::ConfigSpace(error) => {
-            use bootbewi::partition_store::PublishError::*;
-            match error {
-                Partition => log!("boot: FAILED missing or invalid boot-config partition"),
-                Admission => log!("boot: FAILED boot-config geometry"),
-                Mount => log!("boot: FAILED boot-config mount"),
-                Format => log!("boot: FAILED boot-config initialization"),
-                Record => log!("boot: FAILED ConfigSpace table publication"),
-            }
-        }
         BootError::Selection(error) => log!("boot: FAILED bootdata: ", error.message()),
         BootError::Image(why) => log!("boot: FAILED image admission, reason ", *why),
         BootError::Mmu(rc) => log!("boot: FAILED MMU rc ", *rc as u32),
@@ -357,7 +330,6 @@ fn main() -> ! {
     // Keep the console stamp in the image: the packaging tools compare it with the application's.
     core::hint::black_box(&iobewi_esp_console::STAMP);
     esp_hal::init(esp_hal::Config::default());
-    esp_alloc::heap_allocator!(size: 16 * 1024);
     log!("\r\niobewi-esp-bootloader ", env!("CARGO_PKG_VERSION"));
     log!(
         "boot: wdt tg0=",

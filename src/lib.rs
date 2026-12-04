@@ -2,9 +2,6 @@
 
 //! Validate the BootBeWI partition table from flash and resolve its boot selection.
 
-#[cfg(feature = "partition-store")]
-pub mod partition_store;
-
 use iobewi_esp_partitions::raw::{self, RawEntry};
 use iobewi_firmware_image::Partition;
 use iobewi_firmware_layout::{Region, validate_regions};

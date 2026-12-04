@@ -1,9 +1,8 @@
 # iobewi-config-space
 
 Portable `no_std` persistence for named component data. Each component declares
-a name and a byte budget, then stores an opaque value. Application settings,
-provisioning state and BootBeWI's partition snapshot use the same storage
-contract. The caller owns the value schema, selects the flash region and
+a name and a byte budget, then stores an opaque value. Application settings and
+provisioning state use the same storage contract. The caller owns the value schema, selects the flash region and
 decides when to initialize it.
 
 `ConfigManager::claim()` obtains a handle. The component uses `load()`,
