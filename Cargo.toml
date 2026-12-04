@@ -41,6 +41,7 @@ runtime-s3 = [
     "dep:iobewi-esp-boot", "iobewi-esp-boot/esp32s3", "dep:iobewi-esp-flash",
     "iobewi-esp-flash/esp32s3", "dep:iobewi-esp-console", "iobewi-esp-console/esp32s3",
 ]
+runtime-diagnostics = ["runtime-s3"]
 diag-panic = []
 
 [dependencies]

@@ -13,7 +13,7 @@ cd "$(dirname "$0")/../.."
 # The reference CSV starts after the table sector at 0x20000.
 export BOOTBEWI_PARTITION_TABLE_OFFSET=0x20000
 cargo +esp build --locked -Z build-std=core,alloc --target xtensa-esp32s3-none-elf \
-    --profile bootloader --example runtime-smoke --features runtime-s3
+    --profile bootloader --example runtime-smoke --features runtime-diagnostics
 target_dir=$(cargo +esp metadata --locked --format-version 1 --no-deps |
     python3 -c 'import json, sys; print(json.load(sys.stdin)["target_directory"])')
 cp "$target_dir/xtensa-esp32s3-none-elf/bootloader/examples/runtime-smoke" "$output/runtime-smoke.elf"

@@ -44,6 +44,19 @@ pub enum Error<E> {
     Application(E),
 }
 
+#[inline]
+fn trace(phase: &str) {
+    #[cfg(feature = "runtime-diagnostics")]
+    {
+        use iobewi_esp_console::{Console as _, Primary};
+        Primary.write_bytes(b"bootbewi-runtime: ");
+        Primary.write_bytes(phase.as_bytes());
+        Primary.write_bytes(b"\r\n");
+    }
+    #[cfg(not(feature = "runtime-diagnostics"))]
+    let _ = phase;
+}
+
 /// Enter the BootBeWI runtime once from the ROM-loaded firmware's entry point.
 ///
 /// This initial runtime polls a single product future. Its flash and
@@ -52,12 +65,17 @@ pub fn run<E>(
     config: Config,
     product: impl for<'a> AsyncFnOnce(Services<'a>) -> Result<(), E>,
 ) -> Result<(), Error<E>> {
+    trace("watchdogs");
     // SAFETY: this is the ROM-loaded entry path. No application or second core runs.
     unsafe { iobewi_esp_boot::hw::clear_flashboot_watchdogs() };
+    trace("hal");
     let peripherals = esp_hal::init(esp_hal::Config::default());
+    trace("heap");
     esp_alloc::heap_allocator!(size: 16 * 1024);
     core::hint::black_box(&geometry::STAMP);
+    trace("flash-owner");
     let flash = iobewi_esp_flash::init(peripherals.FLASH);
+    trace("rng");
     let random_seed = esp_hal::rng::Rng::new().random();
     let mut context = Context::from_waker(Waker::noop());
     match pin!(start(flash, random_seed, config, product)).poll(&mut context) {
@@ -72,6 +90,7 @@ async fn start<E>(
     config: Config,
     product: impl for<'a> AsyncFnOnce(Services<'a>) -> Result<(), E>,
 ) -> Result<(), Error<E>> {
+    trace("table-read");
     let mut bytes = [0; TABLE_LEN];
     let capacity;
     {
@@ -81,6 +100,7 @@ async fn start<E>(
             .read(geometry::TABLE_OFFSET, &mut bytes)
             .map_err(|_| Error::Flash)?;
     }
+    trace("table-validate");
     let partitions =
         PartitionTable::parse(&bytes, capacity, geometry::TABLE_OFFSET).map_err(Error::Table)?;
     let entry = partitions
@@ -93,9 +113,12 @@ async fn start<E>(
         base: entry.offset,
         size: entry.size,
     };
+    trace("config-admission");
     let store =
         Store::new(region, random_seed, config.spaces).map_err(|_| Error::ConfigAdmission)?;
+    trace("config-mount");
     if let Err(error) = store.mount().await {
+        trace("config-check-blank");
         // Initial provisioning is allowed only on wholly erased flash.
         if !matches!(
             error,
@@ -104,9 +127,12 @@ async fn start<E>(
         {
             return Err(Error::ConfigMount);
         }
+        trace("config-format");
         store.format().await.map_err(|_| Error::ConfigFormat)?;
+        trace("config-remount");
         store.mount().await.map_err(|_| Error::ConfigMount)?;
     }
+    trace("product");
     product(Services {
         partitions,
         config: ConfigManager::new(store.backend()),

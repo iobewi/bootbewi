@@ -27,5 +27,8 @@ Observe UART0 at 115200 baud.
 2. Reset the board. It prints `runtime-smoke: persisted` after reading the value.
 3. Reset once more to repeat the read path.
 
-A report starting with `runtime-smoke: FAILED` gives the failed initialization
-phase or product step. A mount failure on a nonblank region stops startup.
+The packaged example enables `runtime-diagnostics`. Keep the full UART
+capture, which includes the last `bootbewi-runtime:` phase reached.
+`runtime-smoke: FAILED` identifies a returned error and
+`runtime-smoke: PANIC` prints the source location and panic message.
+A mount failure on a nonblank region stops startup.

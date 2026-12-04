@@ -1,6 +1,8 @@
 #![no_std]
 #![no_main]
 
+use core::fmt::{self, Write as _};
+
 use bootbewi::runtime::{self, Config, Services, SpaceSpec};
 use iobewi_config_space::Budget;
 use iobewi_esp_console::{Console as _, Primary};
@@ -10,6 +12,7 @@ const VALUE: &[u8] = b"ready";
 
 #[esp_hal::main]
 fn main() -> ! {
+    Primary.write_bytes(b"runtime-smoke: entry\r\n");
     let result = runtime::run(
         Config {
             partition: "config",
@@ -46,12 +49,15 @@ async fn product(mut services: Services<'_>) -> Result<(), &'static str> {
     {
         return Err("region");
     }
+    Primary.write_bytes(b"runtime-smoke: claim\r\n");
     let space = services
         .config
         .claim("smoke", Budget::new(8))
         .map_err(|_| "claim")?;
+    Primary.write_bytes(b"runtime-smoke: load\r\n");
     match space.load().await.map_err(|_| "load")? {
         None => {
+            Primary.write_bytes(b"runtime-smoke: commit\r\n");
             space.commit(VALUE).await.map_err(|_| "commit")?;
             Primary.write_bytes(b"runtime-smoke: written; reset without flashing again\r\n");
         }
@@ -63,9 +69,28 @@ async fn product(mut services: Services<'_>) -> Result<(), &'static str> {
     Ok(())
 }
 
+struct PanicConsole;
+
+impl fmt::Write for PanicConsole {
+    fn write_str(&mut self, text: &str) -> fmt::Result {
+        Primary.write_bytes(text.as_bytes());
+        Ok(())
+    }
+}
+
 #[panic_handler]
-fn panic(_info: &core::panic::PanicInfo<'_>) -> ! {
-    Primary.write_bytes(b"runtime-smoke: PANIC\r\n");
+fn panic(info: &core::panic::PanicInfo<'_>) -> ! {
+    Primary.write_bytes(b"runtime-smoke: PANIC");
+    if let Some(location) = info.location() {
+        let _ = write!(
+            PanicConsole,
+            " at {}:{}:{}",
+            location.file(),
+            location.line(),
+            location.column(),
+        );
+    }
+    let _ = write!(PanicConsole, " | {}\r\n", info.message());
     loop {
         core::hint::spin_loop();
     }
