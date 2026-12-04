@@ -4,7 +4,7 @@ mod common;
 
 use common::*;
 use iobewi_firmware_auth::{AuthError, DecodeError, Mcu, Product};
-use iobewi_firmware_bootauth::{BootPolicy, Refusal, UnsignedBoot, Verdict, iap1};
+use iobewi_firmware_bootauth::{BootPolicy, Refusal, UnsignedBoot, Verdict, boot_proof};
 
 const SLOT: usize = 0;
 
@@ -71,7 +71,7 @@ fn an_erased_proof_sector_is_absent() {
 #[test]
 fn a_proof_without_its_commit_word_is_truncated() {
     let mut flash = flash_with(&image(2000, 4));
-    let commit = SLOTS[SLOT].proof_offset() + iap1::OFF_COMMIT as u32;
+    let commit = SLOTS[SLOT].proof_offset() + boot_proof::OFF_COMMIT as u32;
     flash.poke(commit, &[0xFF; 4]);
     assert_eq!(refused(admit(&mut flash)), Refusal::ProofTruncated);
 }
@@ -79,7 +79,7 @@ fn a_proof_without_its_commit_word_is_truncated() {
 #[test]
 fn a_damaged_proof_is_corrupt_wherever_the_damage_is() {
     let base = SLOTS[SLOT].proof_offset();
-    let total = iap1::payload_len(iobewi_firmware_auth::Algorithm::RsaPss3072Sha256);
+    let total = boot_proof::payload_len(iobewi_firmware_auth::Algorithm::RsaPss3072Sha256);
     for (what, offset, mask) in [
         ("magic", 0u32, 0x01u8),
         ("version", 4, 0x01),
@@ -111,11 +111,11 @@ fn a_truncated_sector_tail_is_corrupt_not_accepted() {
 fn resealed(flash: &mut MemFlash, offset: u32, mask: u8) {
     let base = SLOTS[SLOT].proof_offset();
     flash.flip(base + offset, mask);
-    let total = iap1::payload_len(iobewi_firmware_auth::Algorithm::RsaPss3072Sha256);
-    let head = flash.peek(base, iap1::OFF_CRC).to_vec();
+    let total = boot_proof::payload_len(iobewi_firmware_auth::Algorithm::RsaPss3072Sha256);
+    let head = flash.peek(base, boot_proof::OFF_CRC).to_vec();
     let payload = flash.peek(base + 20, total).to_vec();
-    let crc = iap1::crc(&head, &payload);
-    let at = (base - BASE) as usize + iap1::OFF_CRC;
+    let crc = boot_proof::crc(&head, &payload);
+    let at = (base - BASE) as usize + boot_proof::OFF_CRC;
     flash.data[at..at + 4].copy_from_slice(&crc.to_le_bytes());
 }
 
@@ -273,10 +273,11 @@ fn a_proof_with_the_wrong_algorithm_is_refused() {
     // Hand-built record claiming P-256 (identifier 1) to an RSA-only bootloader.
     let mut flash = flash_with(&image(3000, 15));
     let base = SLOTS[SLOT].proof_offset();
-    let mut head = flash.peek(base, iap1::HEADER_LEN).to_vec();
+    let mut head = flash.peek(base, boot_proof::HEADER_LEN).to_vec();
     head[6] = 1;
     head[8..12].copy_from_slice(
-        &(iap1::payload_len(iobewi_firmware_auth::Algorithm::EcdsaP256Sha256) as u32).to_le_bytes(),
+        &(boot_proof::payload_len(iobewi_firmware_auth::Algorithm::EcdsaP256Sha256) as u32)
+            .to_le_bytes(),
     );
     flash.poke(base, &head);
     assert_eq!(refused(admit(&mut flash)), Refusal::AlgorithmNotAllowed);

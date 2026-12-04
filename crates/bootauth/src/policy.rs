@@ -8,7 +8,7 @@ use iobewi_firmware_auth::{
 };
 use iobewi_firmware_image::Partition;
 
-use crate::iap1::{self, Header};
+use crate::boot_proof::{self, Header};
 use crate::traits::{Aligned, Sha256Stream, SlotRead};
 use crate::verdict::{Authentic, Refusal, Verdict};
 
@@ -118,9 +118,9 @@ impl<V: SignatureVerifier, H: Sha256Stream> BootPolicy for VerifiedBoot<'_, V, H
             };
         }
         let base = slot.proof_offset();
-        let mut head = Aligned([0u8; iap1::HEADER_LEN]);
+        let mut head = Aligned([0u8; boot_proof::HEADER_LEN]);
         io!(reader.read(base, &mut head.0));
-        let (algorithm, crc) = match iap1::classify(&head.0) {
+        let (algorithm, crc) = match boot_proof::classify(&head.0) {
             Header::Erased => return Verdict::Refused(Refusal::ProofAbsent),
             Header::Truncated => return Verdict::Refused(Refusal::ProofTruncated),
             Header::Corrupt => return Verdict::Refused(Refusal::ProofCorrupt),
@@ -129,13 +129,16 @@ impl<V: SignatureVerifier, H: Sha256Stream> BootPolicy for VerifiedBoot<'_, V, H
         if algorithm != V::ALGORITHM {
             return Verdict::Refused(Refusal::AlgorithmNotAllowed);
         }
-        let total = iap1::payload_len(algorithm);
-        let mut payload = Aligned([0u8; iap1::MAX_PAYLOAD]);
-        io!(reader.read(base + iap1::HEADER_LEN as u32, &mut payload.0[..total]));
-        if iap1::crc(&head.0, &payload.0[..total]) != crc {
+        let total = boot_proof::payload_len(algorithm);
+        let mut payload = Aligned([0u8; boot_proof::MAX_PAYLOAD]);
+        io!(reader.read(
+            base + boot_proof::HEADER_LEN as u32,
+            &mut payload.0[..total]
+        ));
+        if boot_proof::crc(&head.0, &payload.0[..total]) != crc {
             return Verdict::Refused(Refusal::ProofCorrupt);
         }
-        let split = iap1::envelope_len(algorithm);
+        let split = boot_proof::envelope_len(algorithm);
         // The manifest is read in place (no enumeration decoding): the boot stage has very
         // little code space, and a field it does not understand is simply a mismatch.
         let manifest = match RawManifest::parse(&payload.0[..MANIFEST_LEN]) {

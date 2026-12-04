@@ -5,7 +5,7 @@
 //! partition sector. It uses the public-key pins and target policy provided by
 //! the bootloader build. The platform supplies the signature and hash backends.
 
-pub mod iap1;
+pub mod boot_proof;
 pub mod policy;
 #[cfg(feature = "soft-sha256")]
 pub mod soft;

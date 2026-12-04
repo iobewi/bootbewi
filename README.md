@@ -56,12 +56,24 @@ set for the product. `IOBEWI_BOOT_MIN_SECURITY_VERSION` is optional.
 bash examples/build-verified.sh esp32s3 target/bootbewi-s3-verified
 ```
 
-This example uses the [local IAP1 proof reader and verifier](crates/bootauth/src/iap1.rs).
+This example uses the [application boot proof](crates/bootauth/src/boot_proof.rs)
+stored in the last sector of the selected APP partition.
 The verified S3 example places the table at `0x10000` by default to give the
 verifier more room. Use the resulting manifest's offset. It verifies the
 selected application image using the configured trust settings.
 The table's MD5 and selector's CRC detect corruption. Product provisioning
 controls which table and selector are installed.
+
+Use the host tool to generate or inspect a boot proof. The `sign` command
+writes a 4 KiB sector to `OUT_PREFIX.boot-proof.bin`.
+
+```sh
+cargo run -p iobewi-firmware-bootauth --features host-sign --example boot_proof_pack -- \
+  sign KEY.pem APP.bin PRODUCT esp32s3 VARIANT SECURITY_VERSION OUT_PREFIX
+```
+
+The boot proof sector starts with `BPRF` (Boot Proof), followed by the
+format version.
 
 ## Workspace and tests
 
@@ -84,4 +96,3 @@ The second-stage loader and linker scripts were adapted from the
 [reviewed rust-ota prototype](https://github.com/iobewi/rust-ota/tree/643074294078c7b29c8bebbf6e3ad5df266947bd).
 The four crates above retain the MIT provenance of
 [rust-ota at 20d8a660](https://github.com/iobewi/rust-ota/tree/20d8a6601664b746c914fc887c67d712efe50b2a).
-The migrated boot-time verifier retains the IAP1 binary format.

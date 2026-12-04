@@ -1,7 +1,7 @@
-//! IAP1: the boot proof of one application slot, stored in the slot's last sector.
+//! Application boot proof stored in the last sector of the APP partition.
 //!
 //! ```text
-//!   0  magic      "IAP1"
+//!   0  magic      "BPRF"
 //!   4  version    u16 = 1
 //!   6  algorithm  u16            IAM1 algorithm identifier
 //!   8  length     u32            payload length, fixed by the algorithm
@@ -19,7 +19,8 @@
 use iobewi_firmware_auth::Algorithm;
 use iobewi_firmware_auth::manifest::MANIFEST_LEN;
 
-pub const MAGIC: [u8; 4] = *b"IAP1";
+/// Four-byte format marker for a Boot Proof record.
+pub const MAGIC: [u8; 4] = *b"BPRF";
 pub const VERSION: u16 = 1;
 pub const HEADER_LEN: usize = 20;
 pub const OFF_CRC: usize = 12;

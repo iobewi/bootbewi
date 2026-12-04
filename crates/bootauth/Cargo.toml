@@ -6,12 +6,12 @@ rust-version.workspace = true
 license.workspace = true
 publish.workspace = true
 repository.workspace = true
-description = "Boot-time authenticity of firmware slots: IAP1 proof sector, UnsignedBoot and VerifiedBoot profiles"
+description = "Boot-time authenticity of firmware slots: application boot proof sector, UnsignedBoot and VerifiedBoot profiles"
 
 [features]
 default = []
 # Host-only RSA-PSS helpers (key generation, signing, a reference verifier) for tests
-# and the `iap1_pack` tool. Never for firmware: the private key stays on the signing machine.
+# and the `boot_proof_pack` tool. Never for firmware: the private key stays on the signing machine.
 host-sign = ["dep:rsa", "dep:rand_core"]
 # Portable software SHA-256 (the fallback when a platform has no proven hardware backend).
 soft-sha256 = ["dep:sha2"]
@@ -37,5 +37,5 @@ name = "soft_sha"
 required-features = ["soft-sha256"]
 
 [[example]]
-name = "iap1_pack"
+name = "boot_proof_pack"
 required-features = ["host-sign"]

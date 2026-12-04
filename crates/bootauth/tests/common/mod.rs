@@ -7,7 +7,7 @@ use iobewi_firmware_auth::{
     Algorithm, ImageFormat, KeyId, Manifest, Mcu, Product, Target, manifest::MANIFEST_LEN,
 };
 use iobewi_firmware_bootauth::host::{HostKey, HostRsaVerifier, HostSha256};
-use iobewi_firmware_bootauth::{IoError, SlotRead, VerifiedBoot, iap1};
+use iobewi_firmware_bootauth::{IoError, SlotRead, VerifiedBoot, boot_proof};
 use iobewi_firmware_image::Digest;
 use iobewi_firmware_image::Partition;
 use sha2::{Digest as _, Sha256};
@@ -151,13 +151,16 @@ pub fn install(
     flash.poke(slot.offset, image);
     let envelope = signer.envelope(manifest);
     assert_eq!(envelope.len(), MANIFEST_LEN + 384);
-    let mut scratch = [0u8; iap1::MAX_PAYLOAD];
+    let mut scratch = [0u8; boot_proof::MAX_PAYLOAD];
     let write =
-        iap1::Write::new(Algorithm::RsaPss3072Sha256, &envelope, key, &mut scratch).unwrap();
+        boot_proof::Write::new(Algorithm::RsaPss3072Sha256, &envelope, key, &mut scratch).unwrap();
     let at = slot.proof_offset();
     flash.poke(at, &write.head);
-    flash.poke(at + iap1::OFF_COMMIT as u32, &iap1::COMMIT.to_le_bytes());
-    flash.poke(at + iap1::HEADER_LEN as u32, write.payload);
+    flash.poke(
+        at + boot_proof::OFF_COMMIT as u32,
+        &boot_proof::COMMIT.to_le_bytes(),
+    );
+    flash.poke(at + boot_proof::HEADER_LEN as u32, write.payload);
 }
 
 /// A slot holding `image` with a valid proof by key A.

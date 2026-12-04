@@ -1,15 +1,15 @@
-//! Host tool: RSA-PSS 3072 keys, IAM1 envelopes and IAP1 proof sectors for VerifiedBoot.
+//! Host tool: RSA-PSS 3072 keys, IAM1 envelopes and application boot proof sectors for VerifiedBoot.
 //!
-//!   iap1_pack keygen PRIVATE_KEY.pem            writes the key (mode 0600), prints the pin
-//!   iap1_pack pin PRIVATE_KEY.pem               prints the pin (SHA-256 of the key encoding)
-//!   iap1_pack keyhex PRIVATE_KEY.pem            prints the public key encoding (1552 hex digits),
+//!   boot_proof_pack keygen PRIVATE_KEY.pem            writes the key (mode 0600), prints the pin
+//!   boot_proof_pack pin PRIVATE_KEY.pem               prints the pin (SHA-256 of the key encoding)
+//!   boot_proof_pack keyhex PRIVATE_KEY.pem            prints the public key encoding (1552 hex digits),
 //!                                                the value of IOBEWI_OTA_SIGNING_RSA_KEY
-//!   iap1_pack sign PRIVATE_KEY.pem IMAGE.bin PRODUCT MCU VARIANT SECURITY_VERSION OUT_PREFIX
+//!   boot_proof_pack sign PRIVATE_KEY.pem IMAGE.bin PRODUCT MCU VARIANT SECURITY_VERSION OUT_PREFIX
 //!                                                writes OUT_PREFIX.env (IAM1 envelope, base64url
 //!                                                text for `X-Image-Manifest`) and
-//!                                                OUT_PREFIX.iap1 (the 4096-byte proof sector)
-//!   iap1_pack inspect SECTOR.iap1               decodes a proof sector (no key needed)
-//!   iap1_pack verify IMAGE.bin SECTOR.iap1 PIN PRODUCT MCU VARIANT MIN_SECURITY_VERSION [SLOT_SIZE]
+//!                                                OUT_PREFIX.boot-proof.bin (the 4096-byte proof sector)
+//!   boot_proof_pack inspect SECTOR.boot-proof.bin               decodes a proof sector (no key needed)
+//!   boot_proof_pack verify IMAGE.bin SECTOR.boot-proof.bin PIN PRODUCT MCU VARIANT MIN_SECURITY_VERSION [SLOT_SIZE]
 //!                                                runs the boot stage's own check (`VerifiedBoot::admit`) on
 //!                                                a slot rebuilt in memory from these two files
 //!
@@ -20,7 +20,7 @@ use std::{env, fs, process::exit};
 use iobewi_firmware_auth::{
     Algorithm, ImageFormat, KeyId, Manifest, Mcu, Product, encode_b64url, manifest::MANIFEST_LEN,
 };
-use iobewi_firmware_bootauth::{host::HostKey, iap1};
+use iobewi_firmware_bootauth::{boot_proof, host::HostKey};
 use sha2::{Digest as _, Sha256};
 
 fn hex(bytes: &[u8]) -> String {
@@ -94,20 +94,21 @@ fn main() {
             let mut text = vec![0u8; iobewi_firmware_auth::MAX_ENVELOPE_TEXT];
             let n = encode_b64url(&envelope, &mut text).unwrap();
             fs::write(format!("{out}.env"), &text[..n]).unwrap();
-            let mut scratch = [0u8; iap1::MAX_PAYLOAD];
-            let write = iap1::Write::new(
+            let mut scratch = [0u8; boot_proof::MAX_PAYLOAD];
+            let write = boot_proof::Write::new(
                 Algorithm::RsaPss3072Sha256,
                 &envelope,
                 &key.public_struct,
                 &mut scratch,
             )
             .unwrap();
-            let mut sector = vec![0xFFu8; iap1::SECTOR];
-            sector[..iap1::OFF_COMMIT].copy_from_slice(&write.head);
-            sector[iap1::OFF_COMMIT..iap1::HEADER_LEN].copy_from_slice(&iap1::COMMIT.to_le_bytes());
-            sector[iap1::HEADER_LEN..iap1::HEADER_LEN + write.payload.len()]
+            let mut sector = vec![0xFFu8; boot_proof::SECTOR];
+            sector[..boot_proof::OFF_COMMIT].copy_from_slice(&write.head);
+            sector[boot_proof::OFF_COMMIT..boot_proof::HEADER_LEN]
+                .copy_from_slice(&boot_proof::COMMIT.to_le_bytes());
+            sector[boot_proof::HEADER_LEN..boot_proof::HEADER_LEN + write.payload.len()]
                 .copy_from_slice(write.payload);
-            fs::write(format!("{out}.iap1"), &sector).unwrap();
+            fs::write(format!("{out}.boot-proof.bin"), &sector).unwrap();
             println!("size={} digest={}", image.len(), hex(&manifest.digest.0));
         }
         [
@@ -142,7 +143,7 @@ fn main() {
                 fs::read(image).unwrap_or_else(|e| die(&format!("{image}: {e}"))),
                 fs::read(sector).unwrap_or_else(|e| die(&format!("{sector}: {e}"))),
             );
-            if sector.len() != iap1::SECTOR || image.len() > slot.usable_size() as usize {
+            if sector.len() != boot_proof::SECTOR || image.len() > slot.usable_size() as usize {
                 die("proof sector must be 4096 bytes and the image must fit the usable slot");
             }
             let mut memory = vec![0xFFu8; size as usize];
@@ -187,14 +188,15 @@ fn main() {
         }
         ["inspect", path] => {
             let sector = fs::read(path).unwrap_or_else(|e| die(&format!("{path}: {e}")));
-            if sector.len() != iap1::SECTOR {
+            if sector.len() != boot_proof::SECTOR {
                 die("a proof sector is exactly 4096 bytes");
             }
-            let head: [u8; iap1::HEADER_LEN] = sector[..iap1::HEADER_LEN].try_into().unwrap();
-            println!("header: {:?}", iap1::classify(&head));
-            if let iap1::Header::Committed { algorithm, .. } = iap1::classify(&head) {
-                let n = iap1::envelope_len(algorithm);
-                let base = iap1::HEADER_LEN;
+            let head: [u8; boot_proof::HEADER_LEN] =
+                sector[..boot_proof::HEADER_LEN].try_into().unwrap();
+            println!("header: {:?}", boot_proof::classify(&head));
+            if let boot_proof::Header::Committed { algorithm, .. } = boot_proof::classify(&head) {
+                let n = boot_proof::envelope_len(algorithm);
+                let base = boot_proof::HEADER_LEN;
                 println!(
                     "{:?}",
                     iobewi_firmware_auth::Manifest::decode(&sector[base..base + MANIFEST_LEN])
@@ -202,13 +204,13 @@ fn main() {
                 println!(
                     "key pin: {}",
                     hex(&Sha256::digest(
-                        &sector[base + n..base + iap1::payload_len(algorithm)]
+                        &sector[base + n..base + boot_proof::payload_len(algorithm)]
                     ))
                 );
             }
         }
         _ => die(
-            "usage: iap1_pack keygen KEY | pin KEY | keyhex KEY | verify IMAGE SECTOR PIN PRODUCT MCU VARIANT MINSEC | sign KEY IMAGE PRODUCT MCU VARIANT SECVER OUT | inspect SECTOR",
+            "usage: boot_proof_pack keygen KEY | pin KEY | keyhex KEY | verify IMAGE SECTOR PIN PRODUCT MCU VARIANT MINSEC | sign KEY IMAGE PRODUCT MCU VARIANT SECVER OUT | inspect SECTOR",
         ),
     }
 }
