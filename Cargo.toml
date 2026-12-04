@@ -7,7 +7,7 @@ license = "MIT"
 publish = false
 
 [workspace]
-members = ["crates/esp-boot", "crates/image", "crates/auth", "crates/bootauth", "crates/config-space", "crates/flash", "crates/console", "crates/esp-console"]
+members = ["crates/esp-boot", "crates/image", "crates/auth", "crates/bootauth", "crates/config-space", "crates/flash", "crates/console", "crates/esp-console", "crates/partitions"]
 resolver = "3"
 
 [workspace.package]
@@ -49,15 +49,17 @@ ekv = { version = "=1.0.0", default-features = false, optional = true }
 embedded-storage = { version = "0.3.1", optional = true }
 esp-alloc = { version = "~0.11", default-features = false, features = ["global-allocator", "compat"], optional = true }
 bootbewi-config-space = { path = "crates/config-space", optional = true }
-md-5 = { version = "0.10", default-features = false }
 esp-hal = { version = "~1.2", default-features = false, features = ["rt"], optional = true }
 bootbewi-esp-console = { path = "crates/esp-console", default-features = false, features = ["primary-uart0"], optional = true }
-iobewi-firmware-layout = { git = "https://github.com/iobewi/rust-mcu-libs", rev = "79ce788a6bda7b1e31211aedce8e05b97ebd37cc" }
 bootbewi-esp-boot = { path = "crates/esp-boot", optional = true }
 bootbewi-esp-flash = { path = "crates/flash", optional = true }
 bootbewi-image = { path = "crates/image" }
+bootbewi-partitions = { path = "crates/partitions" }
 bootbewi-auth = { path = "crates/auth", optional = true }
 bootbewi-boot-auth = { path = "crates/bootauth", optional = true }
+
+[dev-dependencies]
+md-5 = { version = "0.10", default-features = false }
 
 [profile.bootloader]
 inherits = "release"

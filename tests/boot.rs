@@ -91,6 +91,12 @@ fn valid_md5_does_not_make_an_invalid_geometry_bootable() {
     for (extra, expected) in [
         (entry("image", 0, 0, 0x20000, 0x10000), TableError::Geometry),
         (entry("high", 0, 0, FLASH, 0x10000), TableError::Geometry),
+        (entry("empty", 1, 0, 0xd000, 0), TableError::Geometry),
+        (entry("odd", 1, 0, 0xd001, 0x1000), TableError::Geometry),
+        (
+            entry("wrap", 1, 0, 0xffff_f000, 0x1000),
+            TableError::Geometry,
+        ),
         (entry("config", 1, 0, OFFSET, 0x1000), TableError::Geometry),
         (entry("fake", 3, 0, 0xa000, 0x1000), TableError::Primary),
         (

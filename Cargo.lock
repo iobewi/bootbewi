@@ -111,11 +111,11 @@ dependencies = [
  "bootbewi-esp-console",
  "bootbewi-esp-flash",
  "bootbewi-image",
+ "bootbewi-partitions",
  "ekv",
  "embedded-storage",
  "esp-alloc",
  "esp-hal",
- "iobewi-firmware-layout",
  "md-5",
 ]
 
@@ -196,6 +196,13 @@ name = "bootbewi-image"
 version = "0.1.0"
 dependencies = [
  "sha2",
+]
+
+[[package]]
+name = "bootbewi-partitions"
+version = "0.1.0"
+dependencies = [
+ "md-5",
 ]
 
 [[package]]
@@ -1145,19 +1152,6 @@ dependencies = [
  "quote",
  "syn 3.0.10",
 ]
-
-[[package]]
-name = "iobewi-firmware-layout"
-version = "0.1.0"
-source = "git+https://github.com/iobewi/rust-mcu-libs?rev=79ce788a6bda7b1e31211aedce8e05b97ebd37cc#79ce788a6bda7b1e31211aedce8e05b97ebd37cc"
-dependencies = [
- "iobewi-firmware-slots",
-]
-
-[[package]]
-name = "iobewi-firmware-slots"
-version = "0.1.0"
-source = "git+https://github.com/iobewi/rust-mcu-libs?rev=79ce788a6bda7b1e31211aedce8e05b97ebd37cc#79ce788a6bda7b1e31211aedce8e05b97ebd37cc"
 
 [[package]]
 name = "itoa"

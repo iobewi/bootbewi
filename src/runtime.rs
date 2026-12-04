@@ -103,8 +103,8 @@ async fn start<E>(
             .map_err(|_| Error::Flash)?;
     }
     trace("table-validate");
-    let partitions =
-        PartitionTable::parse(&bytes, capacity, geometry::TABLE_OFFSET).map_err(Error::Table)?;
+    let partitions = PartitionTable::parse(&bytes, capacity, geometry::TABLE_OFFSET)
+        .map_err(|error| Error::Table(error.into()))?;
     let entry = partitions
         .entries()
         .find(|entry| entry.name == config.partition)

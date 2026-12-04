@@ -5,17 +5,11 @@
 #[cfg(feature = "runtime-s3")]
 pub mod runtime;
 
-mod partition_entries;
-
 use bootbewi_image::Partition;
-use iobewi_firmware_layout::{Region, validate_regions};
-use md5::{Digest, Md5};
-use partition_entries::{self as raw, RawEntry};
+use bootbewi_partitions::SECTOR_SIZE;
+pub use bootbewi_partitions::{Entry, PartitionTable, TABLE_LEN};
 
-pub const TABLE_LEN: usize = raw::MAX_LEN;
 pub const BOOTDATA_LEN: usize = 24;
-const SECTOR: u32 = 4096;
-const ENTRY_LEN: usize = 32;
 
 #[derive(Debug, PartialEq, Eq)]
 pub enum TableError {
@@ -42,6 +36,19 @@ impl TableError {
     }
 }
 
+impl From<bootbewi_partitions::Error> for TableError {
+    fn from(error: bootbewi_partitions::Error) -> Self {
+        use bootbewi_partitions::Error;
+        match error {
+            Error::Format => Self::Format,
+            Error::Digest => Self::Digest,
+            Error::DuplicateName => Self::DuplicateName,
+            Error::Geometry => Self::Geometry,
+            Error::Primary => Self::Primary,
+        }
+    }
+}
+
 #[derive(Debug, PartialEq, Eq)]
 pub enum SelectionError {
     InvalidRecord,
@@ -59,129 +66,16 @@ impl SelectionError {
     }
 }
 
-/// An entry in the complete partition table.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Entry<'a> {
-    pub name: &'a str,
-    pub kind: u8,
-    pub subtype: u8,
-    pub offset: u32,
-    pub size: u32,
-    pub flags: u32,
-}
-
 pub struct App<'a> {
     pub name: &'a str,
     pub partition: Partition,
-}
-
-/// A validated view of the partition table installed in flash.
-pub struct PartitionTable<'a> {
-    bytes: &'a [u8; TABLE_LEN],
-    entry_count: usize,
-}
-
-impl<'a> PartitionTable<'a> {
-    pub fn parse(
-        bytes: &'a [u8; TABLE_LEN],
-        flash_size: u32,
-        table_offset: u32,
-    ) -> Result<Self, TableError> {
-        let first = table_offset
-            .checked_add(SECTOR)
-            .ok_or(TableError::Geometry)?;
-        if table_offset == 0 || !table_offset.is_multiple_of(SECTOR) || first > flash_size {
-            return Err(TableError::Geometry);
-        }
-
-        let end = bytes
-            .as_chunks::<ENTRY_LEN>()
-            .0
-            .iter()
-            .take_while(|entry| entry.starts_with(&[0xaa, 0x50]))
-            .count()
-            * ENTRY_LEN;
-        let (footer, tail) = bytes[end..]
-            .split_first_chunk::<ENTRY_LEN>()
-            .ok_or(TableError::Format)?;
-        if !footer.starts_with(&[0xeb, 0xeb])
-            || footer[2..16].iter().chain(tail).any(|&byte| byte != 0xff)
-        {
-            return Err(TableError::Format);
-        }
-        if Md5::digest(&bytes[..end])[..] != footer[16..] {
-            return Err(TableError::Digest);
-        }
-
-        let entries = || raw::entries(bytes).map_err(|_| TableError::Format);
-        let mut regions = [Region { offset: 0, size: 0 }; TABLE_LEN / ENTRY_LEN];
-        let mut count = 0;
-        for (index, entry) in entries()?.enumerate() {
-            if entry.label.is_empty()
-                || entries()?
-                    .take(index)
-                    .any(|other| other.label == entry.label)
-            {
-                return Err(TableError::DuplicateName);
-            }
-            match (entry.kind, entry.subtype) {
-                (2, 0) if entry.offset != 0 || entry.size != table_offset => {
-                    return Err(TableError::Primary);
-                }
-                (3, 0) if entry.offset != table_offset || entry.size != SECTOR => {
-                    return Err(TableError::Primary);
-                }
-                (2 | 3, 0) => (),
-                _ if entry.offset < first => return Err(TableError::Geometry),
-                _ => (),
-            }
-            regions[index] = Region {
-                offset: entry.offset,
-                size: entry.size as usize,
-            };
-            count += 1;
-
-            if entry.kind == 0 && (!entry.offset.is_multiple_of(0x10000) || entry.size <= SECTOR) {
-                return Err(TableError::Geometry);
-            }
-        }
-
-        validate_regions(&regions[..count], flash_size, SECTOR)
-            .map_err(|_| TableError::Geometry)?;
-        Ok(Self {
-            bytes,
-            entry_count: count,
-        })
-    }
-
-    /// Return every entry in table order, with raw type, subtype and flags.
-    pub fn entries(&self) -> impl Iterator<Item = Entry<'a>> {
-        self.bytes.as_chunks::<ENTRY_LEN>().0[..self.entry_count]
-            .iter()
-            .map(|record| {
-                let name = &record[12..28];
-                let end = name.iter().position(|&b| b == 0).unwrap_or(name.len());
-                Entry {
-                    name: core::str::from_utf8(&name[..end]).expect("validated label"),
-                    kind: record[2],
-                    subtype: record[3],
-                    offset: u32::from_le_bytes(record[4..8].try_into().unwrap()),
-                    size: u32::from_le_bytes(record[8..12].try_into().unwrap()),
-                    flags: u32::from_le_bytes(record[28..32].try_into().unwrap()),
-                }
-            })
-    }
-
-    pub const fn bytes(&self) -> &'a [u8; TABLE_LEN] {
-        self.bytes
-    }
 }
 
 /// A partition layout with the selector and application required by the loader.
 pub struct Table<'a> {
     layout: PartitionTable<'a>,
     bootdata: u32,
-    sole_app: Option<RawEntry<'a>>,
+    sole_app: Option<Entry<'a>>,
 }
 
 impl<'a> Table<'a> {
@@ -194,9 +88,9 @@ impl<'a> Table<'a> {
         let mut bootdata = None;
         let mut apps = 0;
         let mut first_app = None;
-        for entry in raw::entries(bytes).map_err(|_| TableError::Format)? {
-            if entry.label == "bootdata" {
-                if entry.kind != 1 || entry.size < SECTOR {
+        for entry in layout.entries() {
+            if entry.name == "bootdata" {
+                if entry.kind != 1 || entry.size < SECTOR_SIZE {
                     return Err(TableError::Bootdata);
                 }
                 bootdata = Some(entry.offset);
@@ -240,15 +134,14 @@ impl<'a> Table<'a> {
             if end == 0 || name[end..].iter().any(|&b| b != 0) {
                 return Err(SelectionError::InvalidRecord);
             }
-            // The snapshot is immutable and was checked by parse().
-            raw::entries(self.layout.bytes())
-                .map_err(|_| SelectionError::UnknownApp)?
-                .find(|e| e.kind == 0 && e.label.as_bytes() == &name[..end])
+            self.layout
+                .entries()
+                .find(|e| e.kind == 0 && e.name.as_bytes() == &name[..end])
                 .ok_or(SelectionError::UnknownApp)?
         };
 
         Ok(App {
-            name: entry.label,
+            name: entry.name,
             partition: Partition {
                 offset: entry.offset,
                 size: entry.size,

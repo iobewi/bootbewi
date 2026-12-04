@@ -1,0 +1,12 @@
+[package]
+name = "bootbewi-partitions"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+description = "Decode and validate BootBeWI flash partition tables"
+
+[dependencies]
+md-5 = { version = "0.10", default-features = false }

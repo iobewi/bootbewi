@@ -1,26 +1,22 @@
 //! Decode the raw entries of a BootBeWI partition table.
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) struct RawEntry<'a> {
-    pub label: &'a str,
-    pub kind: u8,
-    pub subtype: u8,
-    pub offset: u32,
-    pub size: u32,
-}
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+use crate::{ENTRY_LEN, Entry, TABLE_LEN};
+
+#[derive(Debug)]
 pub(super) struct InvalidTable;
-pub(super) const MAX_LEN: usize = 0xc00;
-pub(super) fn entries(bytes: &[u8]) -> Result<impl Iterator<Item = RawEntry<'_>>, InvalidTable> {
+
+pub(super) fn entries(
+    bytes: &[u8],
+) -> Result<impl Iterator<Item = Entry<'_>> + Clone, InvalidTable> {
     if bytes.is_empty()
-        || bytes.len() > MAX_LEN
-        || !bytes.len().is_multiple_of(32)
+        || bytes.len() > TABLE_LEN
+        || !bytes.len().is_multiple_of(ENTRY_LEN)
         || bytes[..2] != [0xaa, 0x50]
     {
         return Err(InvalidTable);
     }
     let words = bytes
-        .as_chunks::<32>()
+        .as_chunks::<ENTRY_LEN>()
         .0
         .iter()
         .take_while(|b| b[..2] == [0xaa, 0x50]);
@@ -29,14 +25,21 @@ pub(super) fn entries(bytes: &[u8]) -> Result<impl Iterator<Item = RawEntry<'_>>
     for b in words.clone() {
         core::str::from_utf8(label(b)).map_err(|_| InvalidTable)?;
     }
-    Ok(words.map(|b| RawEntry {
-        label: core::str::from_utf8(label(b)).unwrap(),
-        kind: b[2],
-        subtype: b[3],
-        offset: u32::from_le_bytes(b[4..8].try_into().unwrap()),
-        size: u32::from_le_bytes(b[8..12].try_into().unwrap()),
-    }))
+    Ok(words.map(decode))
 }
+
+/// The label was checked while parsing the table.
+pub(super) fn decode(record: &[u8; ENTRY_LEN]) -> Entry<'_> {
+    Entry {
+        name: core::str::from_utf8(label(record)).unwrap(),
+        kind: record[2],
+        subtype: record[3],
+        offset: u32::from_le_bytes(record[4..8].try_into().unwrap()),
+        size: u32::from_le_bytes(record[8..12].try_into().unwrap()),
+        flags: u32::from_le_bytes(record[28..32].try_into().unwrap()),
+    }
+}
+
 fn label(b: &[u8]) -> &[u8] {
     let b = &b[12..28];
     &b[..b.iter().position(|c| *c == 0).unwrap_or(b.len())]
@@ -55,7 +58,7 @@ mod tests {
         b[32..34].copy_from_slice(&[0xeb, 0xeb]);
         let e = entries(&b).unwrap().next().unwrap();
         assert_eq!(
-            (e.label, e.kind, e.subtype, e.offset, e.size),
+            (e.name, e.kind, e.subtype, e.offset, e.size),
             ("cfg", 1, 0xfe, 0x9000, 0x1000)
         );
         assert_eq!(entries(&b).unwrap().count(), 1);

@@ -55,8 +55,9 @@ meaning and encoding of its bytes.
 
 ## Reading the partition table from an application
 
-Read `bootbewi::TABLE_LEN` bytes at the partition table offset recorded in the
-bootloader manifest, using the application flash owner. Pass the bytes, actual
+The standalone `bootbewi-partitions` crate provides the read-only table API.
+Read `bootbewi_partitions::TABLE_LEN` bytes at the partition table offset in
+the bootloader manifest, using the application flash owner. Pass the bytes, actual
 flash capacity and table offset to `Table::parse()`. The resulting
 `Table::entries()` yields every name, type, subtype, offset, size and flag.
 Applications read the same authoritative `partitions.bin` as the bootloader.
@@ -135,14 +136,15 @@ format version.
 | [`bootbewi-esp-flash`](crates/flash) | Exclusive physical flash access in the bootloader and applications |
 | [`bootbewi-console`](crates/console) | Platform-independent console contract and buffers |
 | [`bootbewi-esp-console`](crates/esp-console) | ESP32 console transports and diagnostics |
+| [`bootbewi-partitions`](crates/partitions) | Decoding and validation of installed partition tables |
 | [`bootbewi-config-space`](crates/config-space) | Generic persistent storage for named component data on EKV |
 
 The workspace owns ConfigSpace core, imported from
 [`rust-mcu-libs` at `79ce788`](https://github.com/iobewi/rust-mcu-libs/tree/79ce788a6bda7b1e31211aedce8e05b97ebd37cc/common/config/space).
 The application flash owner, both console crates and the local partition
-entry decoder also come from this revision of `rust-mcu-libs`. BootBeWI owns
-table decoding and the public `PartitionTable` API. It uses the common
-physical region checks from `rust-mcu-libs`.
+entry decoder also come from this revision of `rust-mcu-libs`.
+`bootbewi-partitions` owns decoding, physical region checks, and the public
+`PartitionTable` API.
 
 The host CI covers single-APP and multi-APP selection, ESP image validation,
 signed proofs, the ROM SHA adapter model, and ConfigSpace persistence on
