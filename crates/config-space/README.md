@@ -1,8 +1,13 @@
 # iobewi-config-space
 
-Portable `no_std` configuration ownership, quotas and EKV persistence. Components
-claim one opaque space and own their schema. The ConfigManager/ConfigSpace API
-is unchanged; component serialization and provisioning remain outside storage.
+Portable `no_std` persistence for named component data. Each component declares
+a name and a byte budget, then stores an opaque value. Application settings,
+provisioning state and BootBeWI's partition snapshot use the same storage
+contract. The caller owns the value schema, selects the flash region and
+decides when to initialize it.
+
+`ConfigManager::claim()` obtains a handle. The component uses `load()`,
+`commit()` and `clear()` to read, replace and remove its value.
 
 ## Persistent store
 
@@ -50,7 +55,7 @@ concurrent writers, quotas, maximum TLS values, recycling, bounds, read-only
 self-check and corruption refusal are automatic tests.
 
 **Power-fail recovery remains defective** in EKV 1.0.0/main tested revision,
-tracked in [#70](https://github.com/iobewi/rust-mcu-libs/issues/70). The maintainer
+tracked in [BootBeWI #2](https://github.com/iobewi/bootbewi/issues/2). The maintainer
 chose to continue development. Only the known `power_fail_qualification` test
 is ignored automatically. It remains runnable, and CLI reproducers still fail:
 

@@ -33,12 +33,23 @@ initialize the selector explicitly. Unknown names, invalid records, invalid tabl
 and refused images stop the boot with a UART0 diagnostic. Each APP keeps its final
 4 KiB sector available for an optional boot proof.
 
-## Partition table in ConfigSpace
+## ConfigSpace
+
+ConfigSpace is the workspace's generic persistent store for bootloader and
+application data. A component declares a named space and a byte budget, then
+uses the same API to load, commit or clear its value. Each component owns the
+meaning and encoding of its bytes.
+
+### BootBeWI partition snapshot
+
+The bootloader is one user of ConfigSpace. It keeps its regenerable partition
+snapshot in a dedicated store so recovery can rebuild that store independently
+of persistent application settings.
 
 Every layout must include a dedicated unencrypted DATA partition named
 `boot-config`, subtype `0x40`, with 32 to 256 aligned 4 KiB sectors. The
 partition is located using the validated table. A 128 KiB region is enough for
-the published table. Keep application settings in their own store.
+the published table.
 
 ```csv
 boot-config,data,0x40,,128K,
@@ -111,7 +122,7 @@ format version.
 | [`iobewi-firmware-image`](crates/image) | ESP application image validation and shared region and checksum primitives |
 | [`iobewi-firmware-auth`](crates/auth) | Signed manifest format and trust checks |
 | [`iobewi-firmware-bootauth`](crates/bootauth) | Reading and verifying the proof at the end of the selected APP partition |
-| [`iobewi-config-space`](crates/config-space) | ConfigSpace core and EKV persistence for the partition snapshot |
+| [`iobewi-config-space`](crates/config-space) | Generic persistent storage for named component data on EKV |
 
 The workspace owns ConfigSpace core, imported from
 [`rust-mcu-libs` at `79ce788`](https://github.com/iobewi/rust-mcu-libs/tree/79ce788a6bda7b1e31211aedce8e05b97ebd37cc/common/config/space).
