@@ -139,9 +139,10 @@ format version.
 
 The workspace owns ConfigSpace core, imported from
 [`rust-mcu-libs` at `79ce788`](https://github.com/iobewi/rust-mcu-libs/tree/79ce788a6bda7b1e31211aedce8e05b97ebd37cc/common/config/space).
-The application flash owner and both console crates also come from this revision of
-`rust-mcu-libs`. The external repository still provides low-level partition
-decoding and physical region checks.
+The application flash owner, both console crates and the local partition
+entry decoder also come from this revision of `rust-mcu-libs`. BootBeWI owns
+table decoding and the public `PartitionTable` API. It uses the common
+physical region checks from `rust-mcu-libs`.
 
 The host CI covers single-APP and multi-APP selection, ESP image validation,
 signed proofs, the ROM SHA adapter model, and ConfigSpace persistence on

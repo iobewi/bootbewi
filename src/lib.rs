@@ -5,10 +5,12 @@
 #[cfg(feature = "runtime-s3")]
 pub mod runtime;
 
-use iobewi_esp_partitions::raw::{self, RawEntry};
+mod partition_entries;
+
 use iobewi_firmware_image::Partition;
 use iobewi_firmware_layout::{Region, validate_regions};
 use md5::{Digest, Md5};
+use partition_entries::{self as raw, RawEntry};
 
 pub const TABLE_LEN: usize = raw::MAX_LEN;
 pub const BOOTDATA_LEN: usize = 24;

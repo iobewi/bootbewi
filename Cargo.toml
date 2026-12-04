@@ -52,7 +52,6 @@ iobewi-config-space = { path = "crates/config-space", optional = true }
 md-5 = { version = "0.10", default-features = false }
 esp-hal = { version = "~1.2", default-features = false, features = ["rt"], optional = true }
 iobewi-esp-console = { path = "crates/esp-console", default-features = false, features = ["primary-uart0"], optional = true }
-iobewi-esp-partitions = { git = "https://github.com/iobewi/rust-mcu-libs", rev = "79ce788a6bda7b1e31211aedce8e05b97ebd37cc", default-features = false }
 iobewi-firmware-layout = { git = "https://github.com/iobewi/rust-mcu-libs", rev = "79ce788a6bda7b1e31211aedce8e05b97ebd37cc" }
 iobewi-esp-boot = { path = "crates/esp-boot", optional = true }
 iobewi-esp-flash = { path = "crates/flash", optional = true }

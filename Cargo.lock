@@ -112,7 +112,6 @@ dependencies = [
  "iobewi-esp-boot",
  "iobewi-esp-console",
  "iobewi-esp-flash",
- "iobewi-esp-partitions",
  "iobewi-firmware-auth",
  "iobewi-firmware-bootauth",
  "iobewi-firmware-image",
@@ -1117,14 +1116,6 @@ dependencies = [
  "esp-hal",
  "esp-storage",
  "static_cell",
-]
-
-[[package]]
-name = "iobewi-esp-partitions"
-version = "0.1.0"
-source = "git+https://github.com/iobewi/rust-mcu-libs?rev=79ce788a6bda7b1e31211aedce8e05b97ebd37cc#79ce788a6bda7b1e31211aedce8e05b97ebd37cc"
-dependencies = [
- "embedded-storage",
 ]
 
 [[package]]
