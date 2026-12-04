@@ -1,15 +1,15 @@
 //! Authentication behavior of the two profiles, with real ECDSA P-256 signatures.
 #![cfg(feature = "host-sign")]
 
-use iobewi_firmware_auth::manifest::{
+use bootbewi_auth::manifest::{
     Algorithm, Envelope, ImageFormat, KeyId, MANIFEST_LEN, Manifest, Mcu, Product, signed_bytes,
 };
-use iobewi_firmware_auth::verify::host::{p256, public_key, sign};
-use iobewi_firmware_auth::{
+use bootbewi_auth::verify::host::{p256, public_key, sign};
+use bootbewi_auth::{
     AuthError, AuthProfile, DecodeError, KeyState, P256Verifier, PolicyError, SignatureRequired,
     StagedClaim, TrustPolicy, TrustedKey, UnsignedAllowed, UploadClaim,
 };
-use iobewi_firmware_image::Digest;
+use bootbewi_image::Digest;
 use p256::ecdsa::SigningKey;
 use sha2::{Digest as _, Sha256};
 

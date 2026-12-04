@@ -25,7 +25,7 @@ mod rom_verify;
 
 use std::sync::Mutex;
 
-use iobewi_firmware_bootauth::Sha256Stream;
+use bootbewi_boot_auth::Sha256Stream;
 use rom_verify::RomSha256;
 use sha2::{Digest, Sha256};
 

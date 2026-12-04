@@ -8,13 +8,13 @@ compile_error!("select a supported ESP boot target feature");
 compile_error!("select exactly one ESP boot target feature");
 
 use bootbewi::{BOOTDATA_LEN, SelectionError, TABLE_LEN, Table, TableError};
-use iobewi_esp_boot::hw;
-use iobewi_esp_console::{Console as _, Primary};
-use iobewi_firmware_image::Partition;
-use iobewi_firmware_image::esp::{self as image, MemoryMap, Verify};
+use bootbewi_esp_boot::hw;
+use bootbewi_esp_console::{Console as _, Primary};
+use bootbewi_esp_flash::boot::{BootFlash, FlashError};
+use bootbewi_image::Partition;
+use bootbewi_image::esp::{self as image, MemoryMap, Verify};
 /// What `log!` can print. Text and hex only, on purpose: `core::fmt` (Debug,
-/// padding, Unicode tables) costs ~10 KiB, and the whole bootloader has to
-/// fit in the 32 KiB in front of the partition table.
+/// padding, Unicode tables) consumes IRAM and flash space before the table.
 trait Loggable {
     fn put(&self);
 }
@@ -48,17 +48,18 @@ macro_rules! log {
     }};
 }
 
-// --- Flash layout from the resolved ESP-IDF table -------------------------
+// --- Flash layout from the resolved BootBeWI table -------------------------
 
-/// Where the partition table lives: the build's flash geometry, the same value the application
-/// and the table generator use (`ESP_BOOTLOADER_ESP_IDF_CONFIG_PARTITION_TABLE_OFFSET`).
-const PARTITION_TABLE_OFFSET: u32 = iobewi_esp_boot::geometry::TABLE_OFFSET;
+mod geometry {
+    include!(concat!(env!("OUT_DIR"), "/flash_geometry.rs"));
+}
+use geometry::TABLE_OFFSET as PARTITION_TABLE_OFFSET;
 
 fn memory_map() -> MemoryMap {
-    iobewi_esp_boot::MEMORY_MAP
+    bootbewi_esp_boot::MEMORY_MAP
 }
 
-// ROM/MMU/watchdog access is provided by iobewi-esp-boot, per chip.
+// ROM/MMU/watchdog access is provided by bootbewi-esp-boot, per chip.
 
 enum BootError {
     FlashRead(u32),
@@ -74,42 +75,25 @@ enum BootError {
     Io,
 }
 
-/// Reads `out.len()` bytes at flash offset `offset`. The ROM reader wants
-/// word-aligned offsets, buffers and lengths, so this reads aligned windows
-/// and copies the requested bytes out of them.
-fn flash_read(offset: u32, out: &mut [u8]) -> Result<(), BootError> {
-    // SAFETY: sole ROM boot phase; flash ranges/images are validated before load.
-    unsafe { hw::flash_read(offset, out) }.map_err(|e| match e {
-        hw::FlashError::Read(at) => BootError::FlashRead(at),
+fn read_flash(flash: &mut BootFlash, offset: u32, out: &mut [u8]) -> Result<(), BootError> {
+    flash.read(offset, out).map_err(|error| match error {
+        FlashError::Read(at) => BootError::FlashRead(at),
         _ => BootError::FlashRead(offset),
     })
 }
 
-/// The image validator reads through this.
-struct RomFlash;
+/// The image validator's borrow of the boot flash owner.
+struct ImageReader<'a>(&'a mut BootFlash);
 
-impl image::Read for RomFlash {
+impl image::Read for ImageReader<'_> {
     fn read(&mut self, offset: u32, buf: &mut [u8]) -> Result<(), ()> {
-        flash_read(offset, buf).map_err(|_| ())
+        read_flash(self.0, offset, buf).map_err(|_| ())
     }
 }
 
-/// Tell the ROM flash driver how large the physical flash is.
-fn set_flash_size() -> Result<u32, BootError> {
-    // SAFETY: sole ROM boot phase; flash ranges/images are validated before load.
-    let size = unsafe { hw::set_flash_size_from_header() }.map_err(|e| match e {
-        hw::FlashError::Read(at) => BootError::FlashRead(at),
-        _ => BootError::FlashRead(0),
-    })?;
-    log!("boot: flash size ", size);
-    Ok(size)
-}
-
-/// Re-attach/configure flash after an early ROM read failure.
-fn flash_reinit() {
-    // SAFETY: sole ROM boot phase; flash ranges/images are validated before load.
-    let chip_size = unsafe { hw::flash_reinit() };
-    log!("boot: re-attaching flash, chip_size=", chip_size);
+fn reattach_flash(flash: &mut BootFlash) {
+    flash.reattach();
+    log!("boot: re-attaching flash, chip_size=", flash.capacity());
 }
 
 #[cfg(feature = "verified-boot")]
@@ -119,24 +103,20 @@ mod verified {
 
 /// The bootloader's flash reader as the boot-proof verifier sees it.
 #[cfg(feature = "verified-boot")]
-struct ProofReader;
+struct ProofReader<'a>(&'a mut BootFlash);
 
 #[cfg(feature = "verified-boot")]
-impl iobewi_firmware_bootauth::SlotRead for ProofReader {
-    fn read(
-        &mut self,
-        offset: u32,
-        out: &mut [u8],
-    ) -> Result<(), iobewi_firmware_bootauth::IoError> {
-        flash_read(offset, out).map_err(|_| iobewi_firmware_bootauth::IoError)
+impl bootbewi_boot_auth::SlotRead for ProofReader<'_> {
+    fn read(&mut self, offset: u32, out: &mut [u8]) -> Result<(), bootbewi_boot_auth::IoError> {
+        read_flash(self.0, offset, out).map_err(|_| bootbewi_boot_auth::IoError)
     }
 }
 
 #[cfg(feature = "verified-boot")]
-fn verify(part: Partition, map: &MemoryMap) -> Result<(), BootError> {
-    use iobewi_esp_boot::rom_verify::{RomRsaPss3072, Sha256Backend};
-    use iobewi_firmware_auth::{ImageFormat, Mcu, Product, Target};
-    use iobewi_firmware_bootauth::{BootPolicy, Refusal, Verdict, VerifiedBoot};
+fn verify(flash: &mut BootFlash, part: Partition, map: &MemoryMap) -> Result<(), BootError> {
+    use bootbewi_auth::{ImageFormat, Mcu, Product, Target};
+    use bootbewi_boot_auth::{BootPolicy, Refusal, Verdict, VerifiedBoot};
+    use bootbewi_esp_boot::rom_verify::{RomRsaPss3072, Sha256Backend};
 
     #[cfg(feature = "esp32c3")]
     const MCU: Mcu = Mcu::Esp32C3;
@@ -155,7 +135,7 @@ fn verify(part: Partition, map: &MemoryMap) -> Result<(), BootError> {
     log!(VerifiedBoot::<RomRsaPss3072, Sha256Backend>::LABEL);
     for _ in 0..3 {
         match image::validate(
-            &mut RomFlash,
+            &mut ImageReader(flash),
             part.offset,
             part.usable_size(),
             map,
@@ -168,7 +148,7 @@ fn verify(part: Partition, map: &MemoryMap) -> Result<(), BootError> {
                         .ok_or(BootError::Image(image_error_code(
                             &image::ImageError::Truncated,
                         )))?;
-                match policy.admit(&mut ProofReader, part) {
+                match policy.admit(&mut ProofReader(flash), part) {
                     Verdict::Authentic(proof) if proof.signed_size() == Some(size) => return Ok(()),
                     Verdict::Authentic(_) => {
                         return Err(BootError::Image(100 + Refusal::BadSize.code()));
@@ -182,36 +162,45 @@ fn verify(part: Partition, map: &MemoryMap) -> Result<(), BootError> {
             Err(image::ImageError::Read) => (),
             Err(error) => return Err(BootError::Image(image_error_code(&error))),
         }
-        flash_reinit();
+        reattach_flash(flash);
     }
     Err(BootError::Io)
 }
 
 fn boot() -> Result<core::convert::Infallible, BootError> {
-    let flash_size = set_flash_size()?;
+    // SAFETY: Boot is called once before any application code runs, in IRAM.
+    let mut flash = unsafe { BootFlash::take() }.map_err(|error| match error {
+        FlashError::Read(at) => BootError::FlashRead(at),
+        _ => BootError::FlashRead(0),
+    })?;
+    log!("boot: flash size ", flash.capacity());
     let mut bytes = [0; TABLE_LEN];
-    if flash_read(PARTITION_TABLE_OFFSET, &mut bytes).is_err() {
-        flash_reinit();
-        flash_read(PARTITION_TABLE_OFFSET, &mut bytes)?;
+    if read_flash(&mut flash, PARTITION_TABLE_OFFSET, &mut bytes).is_err() {
+        reattach_flash(&mut flash);
+        read_flash(&mut flash, PARTITION_TABLE_OFFSET, &mut bytes)?;
     }
-    let table = Table::parse(&bytes, flash_size, PARTITION_TABLE_OFFSET)
+    let table = Table::parse(&bytes, flash.capacity(), PARTITION_TABLE_OFFSET)
         .map_err(BootError::PartitionTable)?;
     let mut record = [0; BOOTDATA_LEN];
-    flash_read(table.bootdata_offset(), &mut record)?;
+    read_flash(&mut flash, table.bootdata_offset(), &mut record)?;
     let app = table.select(&record).map_err(BootError::Selection)?;
     log!("boot: APP ", app.name, " at ", app.partition.offset);
     #[cfg(not(feature = "verified-boot"))]
     log!("boot authentication: UNSIGNED");
     let map = memory_map();
     #[cfg(feature = "verified-boot")]
-    verify(app.partition, &map)?;
-    load(app.partition, &map)
+    verify(&mut flash, app.partition, &map)?;
+    load(&mut flash, app.partition, &map)
 }
 
 /// Loads the selected image and jumps to its entry point.
-fn load(part: Partition, map: &MemoryMap) -> Result<core::convert::Infallible, BootError> {
+fn load(
+    flash: &mut BootFlash,
+    part: Partition,
+    map: &MemoryMap,
+) -> Result<core::convert::Infallible, BootError> {
     let image = image::validate(
-        &mut RomFlash,
+        &mut ImageReader(flash),
         part.offset,
         part.usable_size(),
         map,
@@ -235,7 +224,7 @@ fn load(part: Partition, map: &MemoryMap) -> Result<core::convert::Infallible, B
         let mut copied = 0u32;
         while copied < seg.len {
             let n = (seg.len - copied).min(chunk.len() as u32) as usize;
-            flash_read(seg.data_offset + copied, &mut chunk[..n])?;
+            read_flash(flash, seg.data_offset + copied, &mut chunk[..n])?;
             // SAFETY: validated RAM targets exclude the bootloader, stack and chunk;
             // each copy stays inside the validated segment.
             unsafe { core::ptr::copy_nonoverlapping(chunk.as_ptr(), dst.add(copied as usize), n) };
@@ -333,9 +322,9 @@ fn main() -> ! {
     // First thing: the ROM's watchdogs are already ticking.
     let (tg0_wdt, rtc_wdt) = clear_flashboot_watchdogs();
     // Keep the geometry stamp in the image: the packaging tools compare it with the table.
-    core::hint::black_box(&iobewi_esp_boot::geometry::STAMP);
+    core::hint::black_box(&geometry::STAMP);
     // Keep the console stamp in the image: the packaging tools compare it with the application's.
-    core::hint::black_box(&iobewi_esp_console::STAMP);
+    core::hint::black_box(&bootbewi_esp_console::STAMP);
     esp_hal::init(esp_hal::Config::default());
     log!("\r\niobewi-esp-bootloader ", env!("CARGO_PKG_VERSION"));
     log!(
@@ -388,7 +377,7 @@ fn panic(info: &core::panic::PanicInfo) -> ! {
 #[cfg(all(feature = "diag-panic", target_arch = "xtensa"))]
 mod diag {
     use super::Loggable;
-    use iobewi_esp_console::{Console as _, Primary};
+    use bootbewi_esp_console::{Console as _, Primary};
 
     // xtensa-lx-rt's `Context` is `repr(C)`, all `u32`: PC, PS, A0..A15, SAR, EXCCAUSE, EXCVADDR.
     const PC: usize = 0;

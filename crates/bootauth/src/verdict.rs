@@ -1,6 +1,6 @@
 //! The outcome of looking at one slot.
 
-use iobewi_firmware_auth::{AuthError, DecodeError, KeyId};
+use bootbewi_auth::{AuthError, DecodeError, KeyId};
 
 /// Why a slot is not authentic. All of these are certain statements about the flash content;
 /// a read error is [`Verdict::Io`] instead.
@@ -52,7 +52,7 @@ impl Refusal {
 /// crate: the only ways to hold one are `VerifiedBoot::admit` and `UnsignedBoot::admit`.
 ///
 /// ```compile_fail
-/// use iobewi_firmware_bootauth::Authentic;
+/// use bootbewi_boot_auth::Authentic;
 /// let forged = Authentic { size: None, key_id: None };
 /// ```
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

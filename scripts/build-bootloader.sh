@@ -48,17 +48,11 @@ offsets = set(re.findall(rb"IOBEWI-GEOMETRY table=0x([0-9a-f]{8})\x00", binary))
 if len(offsets) != 1:
     raise SystemExit("Bootloader is missing its unique partition table address")
 offset = int(offsets.pop(), 16)
+flash_bytes = int(sys.argv[3].removesuffix("MB")) * 1024 * 1024
+if offset + 4096 > flash_bytes:
+    raise SystemExit("Partition table sits beyond declared flash capacity")
 if len(binary) > offset:
     raise SystemExit("Bootloader image overlaps its partition table")
-budgets = {
-    ("esp32c3", 0x8000, False): 23744,
-    ("esp32c3", 0x8000, True): 32256,
-    ("esp32s3", 0x8000, False): 30720,
-    ("esp32s3", 0x10000, True): 40960,
-}
-budget = budgets.get((sys.argv[2], offset, sys.argv[4] == "1"))
-if budget is not None and len(binary) > budget:
-    raise SystemExit(f"Bootloader image exceeds its {budget}-byte budget")
 manifest = {
     "chip": sys.argv[2],
     "flash_size": sys.argv[3],

@@ -12,7 +12,7 @@
  * the IRAM alias, data and the stack in the DRAM alias, and the two regions
  * below are chosen so they do NOT cover the same physical bytes:
  *
- *   vectors_seg 0x403cb000..0x403cb400, IRAM 0x403cb400..0x403d4000   (36 KiB of code)
+ *   vectors_seg 0x403cb000..0x403cb400, IRAM 0x403cb400..0x403d4000
  *     <-> DRAM alias 0x3fcdb000..0x3fce4000
  *   DRAM 0x3fce4000..0x3fcec000  (data, bss, stack growing down from the end)
  *
@@ -48,6 +48,13 @@
  * The application image is loaded at the bottom of SRAM (0x40370000 /
  * 0x3fc88000 upwards); `main.rs` refuses any segment reaching this window.
  */
+/* The standalone runtime keeps the same upper DRAM bound and trades 24 KiB
+ * of its IRAM window for additional data and stack space. */
+CODE_START = DEFINED(BOOTBEWI_RUNTIME) ? 0x403b8000 : 0x403cb000;
+DATA_START = DEFINED(BOOTBEWI_RUNTIME) ? 0x3fcde000 : 0x3fce4000;
+IRAM_ALIAS_OFFSET = 0x6f0000;
+MIN_STACK = DEFINED(BOOTBEWI_RUNTIME) ? 0x5000 : 0x2000;
+
 MEMORY
 {
   /* Xtensa's vector table (xtensa-lx-rt's `exception.x`) is a fixed 0x400-byte,
@@ -55,9 +62,9 @@ MEMORY
    * `vectors_seg`; carved off the front of the same IRAM window so the vector
    * table and the naked exception handlers it jumps to (call0, short range)
    * stay adjacent. */
-  vectors_seg (RX)  : ORIGIN = 0x403cb000, LENGTH = 0x400
-  IRAM        (RWX) : ORIGIN = 0x403cb400, LENGTH = 0x9000 - 0x400
-  DRAM        (RW)  : ORIGIN = 0x3fce4000, LENGTH = 0x8000
+  vectors_seg (RX)  : ORIGIN = CODE_START, LENGTH = 0x400
+  IRAM        (RWX) : ORIGIN = CODE_START + 0x400, LENGTH = DATA_START + IRAM_ALIAS_OFFSET - (CODE_START + 0x400)
+  DRAM        (RW)  : ORIGIN = DATA_START, LENGTH = 0x3fcec000 - DATA_START
   RTC_FAST    (RWX) : ORIGIN = 0x600fe000, LENGTH = 0x2000
   /* ESP32-S3's second, larger RTC bank (unlike ESP32-C3, which has only the
    * one above). Declared -- `rtc_slow.x`'s sections need a real region of
@@ -116,7 +123,6 @@ INCLUDE "hal-defaults.x"
  * cache takes over, or a window that overlaps the ROM's data, crashes before
  * the first line of output with nothing to diagnose. */
 ROM_DATA_START = 0x3fced710;
-IRAM_ALIAS_OFFSET = 0x6f0000;
 /* Lowest address the bootloader may use: the start of `MEMORY_MAP.boot_window` (the DRAM bus
  * address 0x3fcc8000, seen through the instruction bus). Below it applications are loaded. */
 BOOT_WINDOW_IRAM_START = 0x3fcc8000 + IRAM_ALIAS_OFFSET;
@@ -131,6 +137,6 @@ ASSERT(ORIGIN(DRAM) >= ORIGIN(IRAM) + LENGTH(IRAM) - IRAM_ALIAS_OFFSET,
   "bootloader DRAM overlaps the physical SRAM behind the IRAM window");
 ASSERT(_stack_start <= ROM_DATA_START, "initial SP is above the ROM data / inside the D-cache window");
 ASSERT(_stack_start % 16 == 0, "initial SP must be 16-byte aligned");
-ASSERT(_stack_start - _stack_end >= 0x2000, "bootloader stack smaller than 8 KiB");
+ASSERT(_stack_start - _stack_end >= MIN_STACK, "stack smaller than this profile requires");
 ASSERT(Reset >= ORIGIN(IRAM) && Reset < ORIGIN(IRAM) + LENGTH(IRAM), "entry point is not in IRAM");
 ASSERT(_bss_end <= _stack_end, "bss runs into the stack");

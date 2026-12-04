@@ -1,15 +1,15 @@
 //! The RSA-PSS 3072 algorithm identifier in the portable core: encoding, key shape and
 //! policy checks. The RSA arithmetic itself is an adapter's job (ROM on ESP32, a host crate
-//! in `iobewi-firmware-bootauth`), so a stub verifier stands in here.
+//! in `bootbewi-boot-auth`), so a stub verifier stands in here.
 
-use iobewi_firmware_auth::manifest::{
+use bootbewi_auth::manifest::{
     Algorithm, Envelope, ImageFormat, KeyId, MANIFEST_LEN, Manifest, Mcu, Product, signed_bytes,
 };
-use iobewi_firmware_auth::{
+use bootbewi_auth::{
     AuthError, AuthProfile, DecodeError, PolicyError, SignatureRequired, SignatureVerifier,
     TrustPolicy, TrustedKey, UploadClaim, VerifyError,
 };
-use iobewi_firmware_image::Digest;
+use bootbewi_image::Digest;
 use sha2::{Digest as _, Sha256};
 
 const SIZE: u32 = 1_087_968;
@@ -84,7 +84,7 @@ fn the_algorithm_has_the_documented_identifier_and_lengths() {
         (2, 776, 384)
     );
     // The envelope still fits the transport bound.
-    assert!(MANIFEST_LEN + a.signature_len() <= iobewi_firmware_auth::MAX_ENVELOPE);
+    assert!(MANIFEST_LEN + a.signature_len() <= bootbewi_auth::MAX_ENVELOPE);
 }
 
 #[test]
@@ -216,7 +216,7 @@ fn a_policy_pinning_a_malformed_rsa_key_is_refused_at_construction() {
 
 #[test]
 fn the_raw_target_check_agrees_with_decoding_on_every_single_byte_change() {
-    use iobewi_firmware_auth::RawManifest;
+    use bootbewi_auth::RawManifest;
     let key = good_key(1);
     let target = TrustPolicy {
         product: Product::new("iobewi-ota-sys").unwrap(),

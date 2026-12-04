@@ -17,10 +17,10 @@
 
 use std::{env, fs, process::exit};
 
-use iobewi_firmware_auth::{
+use bootbewi_auth::{
     Algorithm, ImageFormat, KeyId, Manifest, Mcu, Product, encode_b64url, manifest::MANIFEST_LEN,
 };
-use iobewi_firmware_bootauth::{boot_proof, host::HostKey};
+use bootbewi_boot_auth::{boot_proof, host::HostKey};
 use sha2::{Digest as _, Sha256};
 
 fn hex(bytes: &[u8]) -> String {
@@ -88,10 +88,10 @@ fn main() {
                     .parse()
                     .unwrap_or_else(|_| die("bad security version")),
                 size: u32::try_from(image.len()).unwrap_or_else(|_| die("image too large")),
-                digest: iobewi_firmware_image::Digest(Sha256::digest(&image).into()),
+                digest: bootbewi_image::Digest(Sha256::digest(&image).into()),
             };
             let envelope = key.envelope(&manifest);
-            let mut text = vec![0u8; iobewi_firmware_auth::MAX_ENVELOPE_TEXT];
+            let mut text = vec![0u8; bootbewi_auth::MAX_ENVELOPE_TEXT];
             let n = encode_b64url(&envelope, &mut text).unwrap();
             fs::write(format!("{out}.env"), &text[..n]).unwrap();
             let mut scratch = [0u8; boot_proof::MAX_PAYLOAD];
@@ -122,10 +122,10 @@ fn main() {
             min_security,
             rest @ ..,
         ] => {
-            use iobewi_firmware_auth::Target;
-            use iobewi_firmware_bootauth::host::{HostRsaVerifier, HostSha256};
-            use iobewi_firmware_bootauth::{BootPolicy, IoError, SlotRead, Verdict, VerifiedBoot};
-            use iobewi_firmware_image::Partition;
+            use bootbewi_auth::Target;
+            use bootbewi_boot_auth::host::{HostRsaVerifier, HostSha256};
+            use bootbewi_boot_auth::{BootPolicy, IoError, SlotRead, Verdict, VerifiedBoot};
+            use bootbewi_image::Partition;
             struct Memory(Vec<u8>);
             impl SlotRead for Memory {
                 fn read(&mut self, offset: u32, out: &mut [u8]) -> Result<(), IoError> {
@@ -199,7 +199,7 @@ fn main() {
                 let base = boot_proof::HEADER_LEN;
                 println!(
                     "{:?}",
-                    iobewi_firmware_auth::Manifest::decode(&sector[base..base + MANIFEST_LEN])
+                    bootbewi_auth::Manifest::decode(&sector[base..base + MANIFEST_LEN])
                 );
                 println!(
                     "key pin: {}",

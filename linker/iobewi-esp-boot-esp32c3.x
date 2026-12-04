@@ -2,10 +2,7 @@
  * iobewi-esp-bootloader memory layout (ESP32-C3).
  *
  * The ROM loads the image found at flash offset 0 -- RAM segments only -- and
- * jumps to its entry point. The stock ESP-IDF/espflash bootloader lives in
- * the top of SRAM (its segments sit at 0x3fcd5830, 0x403cbf10, 0x403ce710),
- * and the ROM keeps its own data above 0x3fcdc710, so this layout stays
- * inside the same window.
+ * jumps to its entry point. The ROM keeps its own data above 0x3fcdc710.
  *
  * SRAM is visible through two aliases: instruction bus 0x4037c000.. and data
  * bus 0x3fc80000.., offset 0x700000. Code goes in the IRAM alias, data and
@@ -53,3 +50,9 @@ INCLUDE "eh_frame.x"
 _dram_data_start = ORIGIN(DRAM);
 
 INCLUDE "hal-defaults.x"
+
+ASSERT(ORIGIN(DRAM) >= ORIGIN(IRAM) + LENGTH(IRAM) - 0x700000,
+  "bootloader DRAM overlaps the physical SRAM behind the IRAM window");
+ASSERT(ORIGIN(DRAM) + LENGTH(DRAM) <= 0x3fcdc710,
+  "bootloader DRAM reaches the ROM data");
+ASSERT(_stack_start - _stack_end >= 0x2000, "bootloader stack smaller than 8 KiB");

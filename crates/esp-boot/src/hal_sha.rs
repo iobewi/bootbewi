@@ -8,9 +8,9 @@
 //! finished or dropped, like the ROM adapter, and `RomRsaPss3072::verify` finishes its own
 //! before calling the ROM.
 
+use bootbewi_boot_auth::Sha256Stream;
 use esp_hal::peripherals::SHA;
 use esp_hal::sha::{Sha, Sha256, ShaDigest};
-use iobewi_firmware_bootauth::Sha256Stream;
 
 pub struct HalSha256 {
     digest: ShaDigest<'static, Sha256, Sha<'static>>,

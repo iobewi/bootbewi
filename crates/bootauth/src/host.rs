@@ -5,8 +5,8 @@
 
 use std::vec::Vec;
 
-use iobewi_firmware_auth::manifest::signed_bytes;
-use iobewi_firmware_auth::{Algorithm, Manifest, SignatureVerifier, VerifyError};
+use bootbewi_auth::manifest::signed_bytes;
+use bootbewi_auth::{Algorithm, Manifest, SignatureVerifier, VerifyError};
 use rsa::pkcs8::{DecodePrivateKey, EncodePrivateKey, LineEnding};
 use rsa::sha2::{Digest as _, Sha256};
 use rsa::traits::PublicKeyParts;

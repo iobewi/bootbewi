@@ -3,6 +3,21 @@ use std::{env, fs, path::PathBuf};
 fn main() {
     let c3 = env::var_os("CARGO_FEATURE_ESP32C3").is_some();
     let s3 = env::var_os("CARGO_FEATURE_ESP32S3").is_some();
+    let runtime = env::var_os("CARGO_FEATURE_RUNTIME_S3").is_some();
+    if c3 != s3 || runtime {
+        flash_geometry(if runtime { 0x20000 } else { 0x8000 });
+    }
+    if runtime {
+        let dir = env::var("CARGO_MANIFEST_DIR").unwrap();
+        println!("cargo:rustc-link-search={dir}/linker");
+        for arg in [
+            "-Wl,--defsym=BOOTBEWI_RUNTIME=1",
+            "-Tiobewi-esp-boot-esp32s3.x",
+        ] {
+            println!("cargo:rustc-link-arg-examples={arg}");
+        }
+        println!("cargo:rerun-if-changed=linker/iobewi-esp-boot-esp32s3.x");
+    }
     if c3 != s3 {
         let linker = if c3 {
             "iobewi-esp-boot-esp32c3.x"
@@ -15,6 +30,38 @@ fn main() {
         println!("cargo:rerun-if-changed=linker/{linker}");
     }
     verified_boot_config();
+}
+
+fn flash_geometry(default_offset: u32) {
+    const VARIABLE: &str = "BOOTBEWI_PARTITION_TABLE_OFFSET";
+    println!("cargo:rerun-if-env-changed={VARIABLE}");
+    let offset = match env::var(VARIABLE) {
+        Ok(value) => {
+            let value = value.trim();
+            match value
+                .strip_prefix("0x")
+                .or_else(|| value.strip_prefix("0X"))
+            {
+                Some(hex) => u32::from_str_radix(hex, 16),
+                None => value.parse(),
+            }
+            .expect("partition table offset must be an integer")
+        }
+        Err(env::VarError::NotPresent) => default_offset,
+        Err(error) => panic!("{VARIABLE}: {error}"),
+    };
+    assert!(
+        offset != 0 && offset.is_multiple_of(4096) && offset.checked_add(4096).is_some(),
+        "partition table must occupy a complete aligned flash sector",
+    );
+    let stamp = format!("IOBEWI-GEOMETRY table={offset:#010x}\0");
+    let source = format!(
+        "pub const TABLE_OFFSET: u32 = {offset:#x};\n\
+         pub static STAMP: [u8; {}] = *b{stamp:?};\n",
+        stamp.len(),
+    );
+    let out = PathBuf::from(env::var("OUT_DIR").unwrap()).join("flash_geometry.rs");
+    fs::write(out, source).unwrap();
 }
 
 /// What a verified bootloader trusts is fixed when it is built: the SHA-256 of each pinned key

@@ -27,7 +27,7 @@ fn selector(name: &str) -> [u8; BOOTDATA_LEN] {
     let mut record = [0; BOOTDATA_LEN];
     record[..4].copy_from_slice(b"IBD1");
     record[4..4 + name.len()].copy_from_slice(name.as_bytes());
-    let crc = iobewi_firmware_image::crc32_le(0, &record[..20]);
+    let crc = bootbewi_image::crc32_le(0, &record[..20]);
     record[20..].copy_from_slice(&crc.to_le_bytes());
     record
 }
@@ -38,10 +38,13 @@ fn the_same_code_selects_from_one_or_five_apps_at_different_offsets() {
         entry("bootdata", 1, 0x42, 0x9000, 0x1000),
         entry("main", 0, 0, 0x10000, 0x40000),
     ]);
+    let mut settings = entry("settings", 1, 0x40, 0xc000, 0x1000);
+    settings[28..32].copy_from_slice(&0x0102_0304u32.to_le_bytes());
     let five = table(&[
         entry("bootloader", 2, 0, 0, OFFSET),
         entry("partition_table", 3, 0, OFFSET, 0x1000),
         entry("bootdata", 1, 0x42, 0xb000, 0x1000),
+        settings,
         entry("alpha", 0, 0, 0x20000, 0x10000),
         entry("beta", 0, 0x12, 0x30000, 0x10000),
         entry("gamma", 0, 0x40, 0x40000, 0x10000),
@@ -52,6 +55,11 @@ fn the_same_code_selects_from_one_or_five_apps_at_different_offsets() {
     let five = Table::parse(&five, FLASH, OFFSET).unwrap();
     assert_eq!(one.bootdata_offset(), 0x9000);
     assert_eq!(five.bootdata_offset(), 0xb000);
+    let entries: Vec<_> = five.entries().collect();
+    assert_eq!(entries.len(), 9);
+    assert_eq!(entries[3].name, "settings");
+    assert_eq!(entries[3].flags, 0x0102_0304);
+    assert_eq!(entries[6].subtype, 0x40);
     assert_eq!(one.select(&[0xff; BOOTDATA_LEN]).unwrap().name, "main");
     assert_eq!(
         five.select(&[0xff; BOOTDATA_LEN]).err(),
@@ -83,6 +91,12 @@ fn valid_md5_does_not_make_an_invalid_geometry_bootable() {
     for (extra, expected) in [
         (entry("image", 0, 0, 0x20000, 0x10000), TableError::Geometry),
         (entry("high", 0, 0, FLASH, 0x10000), TableError::Geometry),
+        (entry("empty", 1, 0, 0xd000, 0), TableError::Geometry),
+        (entry("odd", 1, 0, 0xd001, 0x1000), TableError::Geometry),
+        (
+            entry("wrap", 1, 0, 0xffff_f000, 0x1000),
+            TableError::Geometry,
+        ),
         (entry("config", 1, 0, OFFSET, 0x1000), TableError::Geometry),
         (entry("fake", 3, 0, 0xa000, 0x1000), TableError::Primary),
         (
@@ -114,5 +128,23 @@ fn valid_md5_does_not_make_an_invalid_geometry_bootable() {
     assert_eq!(
         Table::parse(&bytes, FLASH, OFFSET).err(),
         Some(TableError::Format)
+    );
+}
+
+#[test]
+fn the_runtime_can_use_a_data_only_table() {
+    let bytes = table(&[
+        entry("config", 1, 0x40, 0x9000, 0x20000),
+        entry("calibration", 1, 0x81, 0x29000, 0x1000),
+    ]);
+    let layout = bootbewi::PartitionTable::parse(&bytes, FLASH, OFFSET).unwrap();
+    let regions: Vec<_> = layout.entries().collect();
+    assert_eq!(regions.len(), 2);
+    assert_eq!(regions[0].name, "config");
+    assert_eq!(regions[0].size, 0x20000);
+    assert_eq!(regions[1].subtype, 0x81);
+    assert_eq!(
+        Table::parse(&bytes, FLASH, OFFSET).err(),
+        Some(TableError::Bootdata)
     );
 }

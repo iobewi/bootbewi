@@ -32,8 +32,8 @@
 
 use core::mem::{align_of, offset_of, size_of};
 
-use iobewi_firmware_auth::{Algorithm, SignatureVerifier, VerifyError};
-use iobewi_firmware_bootauth::{Aligned, Sha256Stream};
+use bootbewi_auth::{Algorithm, SignatureVerifier, VerifyError};
+use bootbewi_boot_auth::{Aligned, Sha256Stream};
 
 /// The ROM's `SHA_CTX`, field for field (see the module documentation).
 #[repr(C)]
@@ -199,7 +199,7 @@ pub type Sha256Backend = RomSha256;
 #[cfg(feature = "sha-hal")]
 pub type Sha256Backend = crate::hal_sha::HalSha256;
 #[cfg(feature = "sha-soft")]
-pub type Sha256Backend = iobewi_firmware_bootauth::SoftSha256;
+pub type Sha256Backend = bootbewi_boot_auth::SoftSha256;
 
 /// RSASSA-PSS, 3072-bit, SHA-256, salt 32, public exponent 65537.
 #[derive(Debug, Clone, Copy, Default)]

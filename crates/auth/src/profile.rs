@@ -13,19 +13,19 @@
 //!
 //! ```compile_fail
 //! // Cannot be fabricated: private fields.
-//! let _ = iobewi_firmware_auth::Admitted { manifest: todo!() };
+//! let _ = bootbewi_auth::Admitted { manifest: todo!() };
 //! ```
 //!
 //! ```compile_fail
 //! // Cannot be fabricated: no public constructor.
-//! let _ = iobewi_firmware_auth::Unsigned(());
+//! let _ = bootbewi_auth::Unsigned(());
 //! ```
 
 use crate::error::{AuthError, PolicyError};
 use crate::manifest::{Envelope, KeyId, Manifest, signed_bytes};
 use crate::policy::{KeyState, TrustPolicy};
 use crate::verify::{SignatureVerifier, VerifyError};
-use iobewi_firmware_image::Digest;
+use bootbewi_image::Digest;
 
 mod sealed {
     pub trait Sealed {}
