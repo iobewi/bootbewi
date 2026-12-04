@@ -276,14 +276,22 @@ impl<F: Flash> ConfigBackend for EkvBackend<'_, F> {
         let Some(n) = self.store.read_raw(space, &mut raw).await? else {
             return Ok(None);
         };
-        let (generation, present, _) = decode(&raw[..n]).map_err(|_| Error::Corrupt)?;
-        Ok(present.then(|| {
-            raw.copy_within(HEADER..n, 0);
-            raw.truncate(n - HEADER);
-            Snapshot {
-                generation,
-                data: raw,
-            }
+        let (generation, present, payload) = decode(&raw[..n]).map_err(|_| Error::Corrupt)?;
+        if !present {
+            return Ok(None);
+        }
+        // Keep small snapshots compact while bounding the temporary second buffer.
+        if payload.len() <= raw.len() / 2
+            && let Ok(mut data) = record_buffer::<F::Error>(payload.len())
+        {
+            data.copy_from_slice(payload);
+            return Ok(Some(Snapshot { generation, data }));
+        }
+        raw.copy_within(HEADER..n, 0);
+        raw.truncate(n - HEADER);
+        Ok(Some(Snapshot {
+            generation,
+            data: raw,
         }))
     }
     async fn commit(&self, space: &str, data: &[u8]) -> Result<u64, Self::Error> {

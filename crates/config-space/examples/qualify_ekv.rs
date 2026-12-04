@@ -713,17 +713,21 @@ mod tests {
         let payload = vec![0x5a; MAX_PAYLOAD];
         let backend = store.backend();
         assert_eq!(run(backend.commit("max", &payload)).unwrap(), 1);
-        assert_eq!(run(backend.commit("max", &[])).unwrap(), 2);
-        assert_eq!(run(backend.commit("max", &payload)).unwrap(), 3);
+        assert_eq!(run(backend.commit("max", b"x")).unwrap(), 2);
+        let small = run(backend.load("max")).unwrap().unwrap();
+        assert_eq!(small.data, b"x");
+        assert!(small.data.capacity() < MAX_PAYLOAD / 2);
+        assert_eq!(run(backend.commit("max", &small.data)).unwrap(), 3);
+        assert_eq!(run(backend.commit("max", &payload)).unwrap(), 4);
         drop(store);
 
         let store = Store::new(Limited(mem, 40), 2, SPACES).unwrap();
         run(store.mount()).unwrap();
         let backend = store.backend();
         let snapshot = run(backend.load("max")).unwrap().unwrap();
-        assert_eq!(snapshot.generation, 3);
+        assert_eq!(snapshot.generation, 4);
         assert_eq!(snapshot.data, payload);
-        assert_eq!(run(backend.clear("max")).unwrap(), 4);
+        assert_eq!(run(backend.clear("max")).unwrap(), 5);
         assert!(run(backend.load("max")).unwrap().is_none());
     }
     #[test]
