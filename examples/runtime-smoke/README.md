@@ -3,7 +3,8 @@
 The ROM loads one firmware containing the BootBeWI runtime and a product
 function. The product declares a single ConfigSpace value. The runtime owns the
 flash peripheral, reads the table, finds the `config` region, and provides a
-ConfigManager. This profile polls one task and its inline flash operations.
+ConfigManager and the primary console. The product reports its result through
+that console. This profile polls one task and its inline flash operations.
 
 ## Build and package
 

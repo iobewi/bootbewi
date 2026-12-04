@@ -12,6 +12,7 @@ use iobewi_config_space::{
     ConfigManager,
     storage::{EkvBackend, PAGE_SIZE, Store},
 };
+pub use iobewi_esp_console::{Console, Primary, Writer};
 use iobewi_esp_flash::{EspFlash, SharedFlash};
 
 use crate::{PartitionTable, TABLE_LEN, TableError};
@@ -30,6 +31,7 @@ pub struct Config {
 pub struct Services<'a> {
     pub partitions: PartitionTable<'a>,
     pub config: ConfigManager<EkvBackend<'a, ConfigFlash>>,
+    pub console: Primary,
 }
 
 #[derive(Debug)]
@@ -48,7 +50,6 @@ pub enum Error<E> {
 fn trace(phase: &str) {
     #[cfg(feature = "runtime-diagnostics")]
     {
-        use iobewi_esp_console::{Console as _, Primary};
         Primary.write_bytes(b"bootbewi-runtime: ");
         Primary.write_bytes(phase.as_bytes());
         Primary.write_bytes(b"\r\n");
@@ -73,6 +74,7 @@ pub fn run<E>(
     trace("heap");
     esp_alloc::heap_allocator!(size: 16 * 1024);
     core::hint::black_box(&geometry::STAMP);
+    core::hint::black_box(&iobewi_esp_console::STAMP);
     trace("flash-owner");
     let flash = iobewi_esp_flash::init(peripherals.FLASH);
     trace("rng");
@@ -136,6 +138,7 @@ async fn start<E>(
     product(Services {
         partitions,
         config: ConfigManager::new(store.backend()),
+        console: Primary,
     })
     .await
     .map_err(Error::Application)

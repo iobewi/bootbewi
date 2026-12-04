@@ -3,9 +3,8 @@
 
 use core::fmt::{self, Write as _};
 
-use bootbewi::runtime::{self, Config, Services, SpaceSpec};
+use bootbewi::runtime::{self, Config, Console as _, Primary, Services, SpaceSpec};
 use iobewi_config_space::Budget;
-use iobewi_esp_console::{Console as _, Primary};
 
 const SPACES: &[SpaceSpec] = &[SpaceSpec::new("smoke", 8)];
 const VALUE: &[u8] = b"ready";
@@ -49,20 +48,24 @@ async fn product(mut services: Services<'_>) -> Result<(), &'static str> {
     {
         return Err("region");
     }
-    Primary.write_bytes(b"runtime-smoke: claim\r\n");
+    services.console.write_bytes(b"runtime-smoke: claim\r\n");
     let space = services
         .config
         .claim("smoke", Budget::new(8))
         .map_err(|_| "claim")?;
-    Primary.write_bytes(b"runtime-smoke: load\r\n");
+    services.console.write_bytes(b"runtime-smoke: load\r\n");
     match space.load().await.map_err(|_| "load")? {
         None => {
-            Primary.write_bytes(b"runtime-smoke: commit\r\n");
+            services.console.write_bytes(b"runtime-smoke: commit\r\n");
             space.commit(VALUE).await.map_err(|_| "commit")?;
-            Primary.write_bytes(b"runtime-smoke: written; reset without flashing again\r\n");
+            services
+                .console
+                .write_bytes(b"runtime-smoke: written; reset without flashing again\r\n");
         }
         Some(snapshot) if snapshot.data == VALUE => {
-            Primary.write_bytes(b"runtime-smoke: persisted\r\n");
+            services
+                .console
+                .write_bytes(b"runtime-smoke: persisted\r\n");
         }
         Some(_) => return Err("unexpected value"),
     }

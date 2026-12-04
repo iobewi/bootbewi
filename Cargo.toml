@@ -7,7 +7,7 @@ license = "MIT"
 publish = false
 
 [workspace]
-members = ["crates/esp-boot", "crates/image", "crates/auth", "crates/bootauth", "crates/config-space", "crates/flash"]
+members = ["crates/esp-boot", "crates/image", "crates/auth", "crates/bootauth", "crates/config-space", "crates/flash", "crates/console", "crates/esp-console"]
 resolver = "3"
 
 [workspace.package]
@@ -51,7 +51,7 @@ esp-alloc = { version = "~0.11", default-features = false, features = ["global-a
 iobewi-config-space = { path = "crates/config-space", optional = true }
 md-5 = { version = "0.10", default-features = false }
 esp-hal = { version = "~1.2", default-features = false, features = ["rt"], optional = true }
-iobewi-esp-console = { git = "https://github.com/iobewi/rust-mcu-libs", rev = "79ce788a6bda7b1e31211aedce8e05b97ebd37cc", default-features = false, features = ["primary-uart0"], optional = true }
+iobewi-esp-console = { path = "crates/esp-console", default-features = false, features = ["primary-uart0"], optional = true }
 iobewi-esp-partitions = { git = "https://github.com/iobewi/rust-mcu-libs", rev = "79ce788a6bda7b1e31211aedce8e05b97ebd37cc", default-features = false }
 iobewi-firmware-layout = { git = "https://github.com/iobewi/rust-mcu-libs", rev = "79ce788a6bda7b1e31211aedce8e05b97ebd37cc" }
 iobewi-esp-boot = { path = "crates/esp-boot", optional = true }

@@ -707,6 +707,7 @@ dependencies = [
  "esp-metadata-generated",
  "esp-sync",
  "log",
+ "portable-atomic",
 ]
 
 [[package]]
@@ -1079,7 +1080,6 @@ dependencies = [
 [[package]]
 name = "iobewi-console"
 version = "0.1.0"
-source = "git+https://github.com/iobewi/rust-mcu-libs?rev=79ce788a6bda7b1e31211aedce8e05b97ebd37cc#79ce788a6bda7b1e31211aedce8e05b97ebd37cc"
 dependencies = [
  "log",
  "loom",
@@ -1100,8 +1100,8 @@ dependencies = [
 [[package]]
 name = "iobewi-esp-console"
 version = "0.1.0"
-source = "git+https://github.com/iobewi/rust-mcu-libs?rev=79ce788a6bda7b1e31211aedce8e05b97ebd37cc#79ce788a6bda7b1e31211aedce8e05b97ebd37cc"
 dependencies = [
+ "critical-section",
  "esp-hal",
  "esp-println",
  "iobewi-console",

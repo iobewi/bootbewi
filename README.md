@@ -61,6 +61,15 @@ flash capacity and table offset to `Table::parse()`. The resulting
 `Table::entries()` yields every name, type, subtype, offset, size and flag.
 Applications read the same authoritative `partitions.bin` as the bootloader.
 
+## Console
+
+The workspace owns the portable `iobewi-console` contract and the
+`iobewi-esp-console` adapter. Both the second stage and the S3 runtime use
+the configured primary transport, UART0 in the reference builds. Product
+code in the single-image runtime receives this console in `Services::console`
+and can use the `Console` byte-output contract or its `Writer` adapter
+for formatted text.
+
 ## Single-image runtime for S3
 
 The [runtime smoke firmware](examples/runtime-smoke/README.md) puts BootBeWI
@@ -68,7 +77,7 @@ startup and product code in one ROM-loadable image. The product declares its
 ConfigSpace region and the spaces it needs, then passes its entry function to
 `runtime::run()`. BootBeWI initializes the flash owner, validates the table
 through `PartitionTable::parse()`, mounts ConfigSpace and gives the product
-the table and a ConfigManager. The smoke layout contains only a DATA entry
+the table, a ConfigManager and the platform console. The smoke layout contains only a DATA entry
 for configuration. The runtime initializes that store on wholly erased flash;
 it reports other mount failures.
 
@@ -124,13 +133,15 @@ format version.
 | [`iobewi-firmware-auth`](crates/auth) | Signed manifest format and trust checks |
 | [`iobewi-firmware-bootauth`](crates/bootauth) | Reading and verifying the proof at the end of the selected APP partition |
 | [`iobewi-esp-flash`](crates/flash) | Exclusive physical flash access in the bootloader and applications |
+| [`iobewi-console`](crates/console) | Platform-independent console contract and buffers |
+| [`iobewi-esp-console`](crates/esp-console) | ESP32 console transports and diagnostics |
 | [`iobewi-config-space`](crates/config-space) | Generic persistent storage for named component data on EKV |
 
 The workspace owns ConfigSpace core, imported from
 [`rust-mcu-libs` at `79ce788`](https://github.com/iobewi/rust-mcu-libs/tree/79ce788a6bda7b1e31211aedce8e05b97ebd37cc/common/config/space).
-The application flash owner also comes from this revision of `rust-mcu-libs`.
-`rust-mcu-libs` still provides low-level partition decoding, physical region
-checks and the console.
+The application flash owner and both console crates also come from this revision of
+`rust-mcu-libs`. The external repository still provides low-level partition
+decoding and physical region checks.
 
 The host CI covers single-APP and multi-APP selection, ESP image validation,
 signed proofs, the ROM SHA adapter model, and ConfigSpace persistence on
