@@ -1,6 +1,22 @@
 # BootBeWI
 
-ESP32 second-stage bootloader in Rust. It selects and loads an application using the partition table installed in flash.
+BootBeWI provides the flash, partition table, and persistent configuration
+infrastructure for ESP32 firmware written in Rust.
+
+## Storage model
+
+- The flash owner serializes physical access. Application storage adapters
+  borrow that owner and work within their assigned regions.
+- `partitions.bin` in flash is the runtime source of partition geometry.
+  `bootbewi-partitions` validates the table and exposes its entries.
+- ConfigSpace stores named component data on EKV. The caller supplies the
+  configuration partition and the manifest of named spaces. A component
+  claims its space through ConfigManager and owns its value encoding.
+
+The standalone loader uses the same partition parser to choose an APP with
+`bootdata`. The S3 runtime smoke example exercises the storage path in one
+image containing both startup and product code. UART0 reports startup and
+storage diagnostics.
 
 ## Precompiled binaries
 
@@ -58,8 +74,8 @@ meaning and encoding of its bytes.
 The standalone `bootbewi-partitions` crate provides the read-only table API.
 Read `bootbewi_partitions::TABLE_LEN` bytes at the partition table offset in
 the bootloader manifest, using the application flash owner. Pass the bytes, actual
-flash capacity and table offset to `Table::parse()`. The resulting
-`Table::entries()` yields every name, type, subtype, offset, size and flag.
+flash capacity and table offset to `PartitionTable::parse()`. The resulting
+`PartitionTable::entries()` yields every name, type, subtype, offset, size and flag.
 Applications read the same authoritative `partitions.bin` as the bootloader.
 
 ## Console
@@ -148,8 +164,11 @@ entry decoder also come from this revision of `rust-mcu-libs`.
 
 The host CI covers single-APP and multi-APP selection, ESP image validation,
 signed proofs, the ROM SHA adapter model, and ConfigSpace persistence on
-simulated NOR flash. The hardware qualification goal
-is to boot the same S3 binary with one and five APP entries.
+simulated NOR flash. The [IDLab results](https://github.com/iobewi/bootbewi/pull/1)
+cover S3 ConfigSpace initialization and reuse after resets and a firmware
+change, with the tested revisions listed in the PR. The standalone loader
+still needs its hardware test with one and five APP entries. EKV recovery
+after an interrupted write is tracked in [issue #2](https://github.com/iobewi/bootbewi/issues/2).
 
 The second-stage loader and linker scripts were adapted from the
 [reviewed rust-ota prototype](https://github.com/iobewi/rust-ota/tree/643074294078c7b29c8bebbf6e3ad5df266947bd).
