@@ -27,7 +27,7 @@ fn selector(name: &str) -> [u8; BOOTDATA_LEN] {
     let mut record = [0; BOOTDATA_LEN];
     record[..4].copy_from_slice(b"IBD1");
     record[4..4 + name.len()].copy_from_slice(name.as_bytes());
-    let crc = iobewi_firmware_boot::crc32_le(0, &record[..20]);
+    let crc = iobewi_firmware_image::crc32_le(0, &record[..20]);
     record[20..].copy_from_slice(&crc.to_le_bytes());
     record
 }

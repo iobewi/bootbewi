@@ -3,7 +3,8 @@
 //! Validate an ESP-IDF partition table from flash and resolve its boot selection.
 
 use iobewi_esp_partitions::raw::{self, RawEntry};
-use iobewi_firmware_layout::{Region, domain_a::Partition, validate_regions};
+use iobewi_firmware_image::Partition;
+use iobewi_firmware_layout::{Region, validate_regions};
 use md5::{Digest, Md5};
 
 pub const TABLE_LEN: usize = raw::MAX_LEN;
@@ -165,7 +166,8 @@ impl<'a> Table<'a> {
             self.sole_app.ok_or(SelectionError::SelectionRequired)?
         } else {
             let (body, crc) = record.split_at(20);
-            if &body[..4] != b"IBD1" || iobewi_firmware_boot::crc32_le(0, body).to_le_bytes() != crc
+            if &body[..4] != b"IBD1"
+                || iobewi_firmware_image::crc32_le(0, body).to_le_bytes() != crc
             {
                 return Err(SelectionError::InvalidRecord);
             }

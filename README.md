@@ -56,20 +56,32 @@ set for the product. `IOBEWI_BOOT_MIN_SECURITY_VERSION` is optional.
 bash examples/build-verified.sh esp32s3 target/bootbewi-s3-verified
 ```
 
-This example reuses the [IAP1 proof reader and verifier in rust-ota](https://github.com/iobewi/rust-ota/blob/20d8a6601664b746c914fc887c67d712efe50b2a/docs/verified-boot.md).
+This example uses the [local IAP1 proof reader and verifier](crates/bootauth/src/iap1.rs).
 The verified S3 example places the table at `0x10000` by default to give the
 verifier more room. Use the resulting manifest's offset. It verifies the
 selected application image using the configured trust settings.
 The table's MD5 and selector's CRC detect corruption. Product provisioning
 controls which table and selector are installed.
 
-## Tests and provenance
+## Workspace and tests
 
-`cargo test --locked` exercises both single-APP and multi-APP layouts through the
-same parser and checks refusal of corrupt and invalid layouts. The hardware
-qualification goal is to boot the same S3 binary with one and five APP entries.
+| Crate | Responsibility |
+| --- | --- |
+| [`iobewi-esp-boot`](crates/esp-boot) | ESP32 ROM adapters, load memory maps, and hardware verification backends |
+| [`iobewi-firmware-image`](crates/image) | ESP application image validation and shared region and checksum primitives |
+| [`iobewi-firmware-auth`](crates/auth) | Signed manifest format and trust checks |
+| [`iobewi-firmware-bootauth`](crates/bootauth) | Reading and verifying the proof at the end of the selected APP partition |
+
+The workspace owns these crates. `rust-mcu-libs` provides the shared ESP-IDF
+partition reader, physical region checks and console. ConfigSpace uses the same
+partition reader.
+
+The host CI covers single-APP and multi-APP selection, ESP image validation,
+signed proofs, and the ROM SHA adapter model. The hardware qualification goal
+is to boot the same S3 binary with one and five APP entries.
 
 The second-stage loader and linker scripts were adapted from the
 [reviewed rust-ota prototype](https://github.com/iobewi/rust-ota/tree/643074294078c7b29c8bebbf6e3ad5df266947bd).
-ROM primitives, image validation and optional proof verification use the pinned
-`rust-ota` libraries.
+The four crates above retain the MIT provenance of
+[rust-ota at 20d8a660](https://github.com/iobewi/rust-ota/tree/20d8a6601664b746c914fc887c67d712efe50b2a).
+The migrated boot-time verifier retains the IAP1 binary format.

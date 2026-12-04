@@ -10,8 +10,8 @@ compile_error!("select exactly one ESP boot target feature");
 use bootbewi::{BOOTDATA_LEN, SelectionError, TABLE_LEN, Table, TableError};
 use iobewi_esp_boot::hw;
 use iobewi_esp_console::{Console as _, Primary};
+use iobewi_firmware_image::Partition;
 use iobewi_firmware_image::esp::{self as image, MemoryMap, Verify};
-use iobewi_firmware_layout::domain_a::Partition;
 /// What `log!` can print. Text and hex only, on purpose: `core::fmt` (Debug,
 /// padding, Unicode tables) costs ~10 KiB, and the whole bootloader has to
 /// fit in the 32 KiB in front of the partition table.
