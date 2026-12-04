@@ -8,11 +8,11 @@ compile_error!("select a supported ESP boot target feature");
 compile_error!("select exactly one ESP boot target feature");
 
 use bootbewi::{BOOTDATA_LEN, SelectionError, TABLE_LEN, Table, TableError};
-use iobewi_esp_boot::hw;
-use iobewi_esp_console::{Console as _, Primary};
-use iobewi_esp_flash::boot::{BootFlash, FlashError};
-use iobewi_firmware_image::Partition;
-use iobewi_firmware_image::esp::{self as image, MemoryMap, Verify};
+use bootbewi_esp_boot::hw;
+use bootbewi_esp_console::{Console as _, Primary};
+use bootbewi_esp_flash::boot::{BootFlash, FlashError};
+use bootbewi_image::Partition;
+use bootbewi_image::esp::{self as image, MemoryMap, Verify};
 /// What `log!` can print. Text and hex only, on purpose: `core::fmt` (Debug,
 /// padding, Unicode tables) consumes IRAM and flash space before the table.
 trait Loggable {
@@ -56,10 +56,10 @@ mod geometry {
 use geometry::TABLE_OFFSET as PARTITION_TABLE_OFFSET;
 
 fn memory_map() -> MemoryMap {
-    iobewi_esp_boot::MEMORY_MAP
+    bootbewi_esp_boot::MEMORY_MAP
 }
 
-// ROM/MMU/watchdog access is provided by iobewi-esp-boot, per chip.
+// ROM/MMU/watchdog access is provided by bootbewi-esp-boot, per chip.
 
 enum BootError {
     FlashRead(u32),
@@ -106,21 +106,17 @@ mod verified {
 struct ProofReader<'a>(&'a mut BootFlash);
 
 #[cfg(feature = "verified-boot")]
-impl iobewi_firmware_bootauth::SlotRead for ProofReader<'_> {
-    fn read(
-        &mut self,
-        offset: u32,
-        out: &mut [u8],
-    ) -> Result<(), iobewi_firmware_bootauth::IoError> {
-        read_flash(self.0, offset, out).map_err(|_| iobewi_firmware_bootauth::IoError)
+impl bootbewi_boot_auth::SlotRead for ProofReader<'_> {
+    fn read(&mut self, offset: u32, out: &mut [u8]) -> Result<(), bootbewi_boot_auth::IoError> {
+        read_flash(self.0, offset, out).map_err(|_| bootbewi_boot_auth::IoError)
     }
 }
 
 #[cfg(feature = "verified-boot")]
 fn verify(flash: &mut BootFlash, part: Partition, map: &MemoryMap) -> Result<(), BootError> {
-    use iobewi_esp_boot::rom_verify::{RomRsaPss3072, Sha256Backend};
-    use iobewi_firmware_auth::{ImageFormat, Mcu, Product, Target};
-    use iobewi_firmware_bootauth::{BootPolicy, Refusal, Verdict, VerifiedBoot};
+    use bootbewi_auth::{ImageFormat, Mcu, Product, Target};
+    use bootbewi_boot_auth::{BootPolicy, Refusal, Verdict, VerifiedBoot};
+    use bootbewi_esp_boot::rom_verify::{RomRsaPss3072, Sha256Backend};
 
     #[cfg(feature = "esp32c3")]
     const MCU: Mcu = Mcu::Esp32C3;
@@ -328,7 +324,7 @@ fn main() -> ! {
     // Keep the geometry stamp in the image: the packaging tools compare it with the table.
     core::hint::black_box(&geometry::STAMP);
     // Keep the console stamp in the image: the packaging tools compare it with the application's.
-    core::hint::black_box(&iobewi_esp_console::STAMP);
+    core::hint::black_box(&bootbewi_esp_console::STAMP);
     esp_hal::init(esp_hal::Config::default());
     log!("\r\niobewi-esp-bootloader ", env!("CARGO_PKG_VERSION"));
     log!(
@@ -381,7 +377,7 @@ fn panic(info: &core::panic::PanicInfo) -> ! {
 #[cfg(all(feature = "diag-panic", target_arch = "xtensa"))]
 mod diag {
     use super::Loggable;
-    use iobewi_esp_console::{Console as _, Primary};
+    use bootbewi_esp_console::{Console as _, Primary};
 
     // xtensa-lx-rt's `Context` is `repr(C)`, all `u32`: PC, PS, A0..A15, SAR, EXCCAUSE, EXCVADDR.
     const PC: usize = 0;

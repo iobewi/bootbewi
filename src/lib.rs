@@ -7,7 +7,7 @@ pub mod runtime;
 
 mod partition_entries;
 
-use iobewi_firmware_image::Partition;
+use bootbewi_image::Partition;
 use iobewi_firmware_layout::{Region, validate_regions};
 use md5::{Digest, Md5};
 use partition_entries::{self as raw, RawEntry};
@@ -232,9 +232,7 @@ impl<'a> Table<'a> {
             self.sole_app.ok_or(SelectionError::SelectionRequired)?
         } else {
             let (body, crc) = record.split_at(20);
-            if &body[..4] != b"IBD1"
-                || iobewi_firmware_image::crc32_le(0, body).to_le_bytes() != crc
-            {
+            if &body[..4] != b"IBD1" || bootbewi_image::crc32_le(0, body).to_le_bytes() != crc {
                 return Err(SelectionError::InvalidRecord);
             }
             let name = &body[4..];

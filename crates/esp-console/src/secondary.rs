@@ -1,6 +1,7 @@
 //! A secondary console on UART1. It never replaces the primary console: the application owns
 //! both and decides what goes where.
 
+use bootbewi_console::Console;
 use core::cell::RefCell;
 use critical_section::Mutex;
 use esp_hal::{
@@ -9,7 +10,6 @@ use esp_hal::{
     peripherals::UART1,
     uart::{Config, ConfigError, Uart},
 };
-use iobewi_console::Console;
 
 /// Console on UART1. It takes the peripheral and the pin by value: the type system
 /// guarantees nobody else holds them, and UART0 (the primary console) cannot be passed.

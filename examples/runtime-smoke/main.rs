@@ -4,7 +4,7 @@
 use core::fmt::{self, Write as _};
 
 use bootbewi::runtime::{self, Config, Console as _, Primary, Services, SpaceSpec};
-use iobewi_config_space::Budget;
+use bootbewi_config_space::Budget;
 
 const SPACES: &[SpaceSpec] = &[SpaceSpec::new("smoke", 8)];
 const VALUE: &[u8] = b"ready";

@@ -104,19 +104,98 @@ dependencies = [
 name = "bootbewi"
 version = "0.1.0"
 dependencies = [
+ "bootbewi-auth",
+ "bootbewi-boot-auth",
+ "bootbewi-config-space",
+ "bootbewi-esp-boot",
+ "bootbewi-esp-console",
+ "bootbewi-esp-flash",
+ "bootbewi-image",
  "ekv",
  "embedded-storage",
  "esp-alloc",
  "esp-hal",
- "iobewi-config-space",
- "iobewi-esp-boot",
- "iobewi-esp-console",
- "iobewi-esp-flash",
- "iobewi-firmware-auth",
- "iobewi-firmware-bootauth",
- "iobewi-firmware-image",
  "iobewi-firmware-layout",
  "md-5",
+]
+
+[[package]]
+name = "bootbewi-auth"
+version = "0.1.0"
+dependencies = [
+ "bootbewi-image",
+ "p256",
+ "sha2",
+ "subtle",
+]
+
+[[package]]
+name = "bootbewi-boot-auth"
+version = "0.1.0"
+dependencies = [
+ "bootbewi-auth",
+ "bootbewi-image",
+ "rand_core 0.6.4",
+ "rsa",
+ "sha2",
+]
+
+[[package]]
+name = "bootbewi-config-space"
+version = "0.1.0"
+dependencies = [
+ "critical-section",
+ "ekv",
+ "embassy-sync 0.6.2",
+]
+
+[[package]]
+name = "bootbewi-console"
+version = "0.1.0"
+dependencies = [
+ "log",
+ "loom",
+]
+
+[[package]]
+name = "bootbewi-esp-boot"
+version = "0.1.0"
+dependencies = [
+ "bootbewi-auth",
+ "bootbewi-boot-auth",
+ "bootbewi-image",
+ "esp-hal",
+ "nb 1.1.0",
+ "sha2",
+]
+
+[[package]]
+name = "bootbewi-esp-console"
+version = "0.1.0"
+dependencies = [
+ "bootbewi-console",
+ "critical-section",
+ "esp-hal",
+ "esp-println",
+ "log",
+]
+
+[[package]]
+name = "bootbewi-esp-flash"
+version = "0.1.0"
+dependencies = [
+ "embassy-sync 0.8.0",
+ "embedded-storage",
+ "esp-hal",
+ "esp-storage",
+ "static_cell",
+]
+
+[[package]]
+name = "bootbewi-image"
+version = "0.1.0"
+dependencies = [
+ "sha2",
 ]
 
 [[package]]
@@ -1065,85 +1144,6 @@ dependencies = [
  "proc-macro2",
  "quote",
  "syn 3.0.10",
-]
-
-[[package]]
-name = "iobewi-config-space"
-version = "0.1.0"
-dependencies = [
- "critical-section",
- "ekv",
- "embassy-sync 0.6.2",
-]
-
-[[package]]
-name = "iobewi-console"
-version = "0.1.0"
-dependencies = [
- "log",
- "loom",
-]
-
-[[package]]
-name = "iobewi-esp-boot"
-version = "0.1.0"
-dependencies = [
- "esp-hal",
- "iobewi-firmware-auth",
- "iobewi-firmware-bootauth",
- "iobewi-firmware-image",
- "nb 1.1.0",
- "sha2",
-]
-
-[[package]]
-name = "iobewi-esp-console"
-version = "0.1.0"
-dependencies = [
- "critical-section",
- "esp-hal",
- "esp-println",
- "iobewi-console",
- "log",
-]
-
-[[package]]
-name = "iobewi-esp-flash"
-version = "0.1.0"
-dependencies = [
- "embassy-sync 0.8.0",
- "embedded-storage",
- "esp-hal",
- "esp-storage",
- "static_cell",
-]
-
-[[package]]
-name = "iobewi-firmware-auth"
-version = "0.1.0"
-dependencies = [
- "iobewi-firmware-image",
- "p256",
- "sha2",
- "subtle",
-]
-
-[[package]]
-name = "iobewi-firmware-bootauth"
-version = "0.1.0"
-dependencies = [
- "iobewi-firmware-auth",
- "iobewi-firmware-image",
- "rand_core 0.6.4",
- "rsa",
- "sha2",
-]
-
-[[package]]
-name = "iobewi-firmware-image"
-version = "0.1.0"
-dependencies = [
- "sha2",
 ]
 
 [[package]]

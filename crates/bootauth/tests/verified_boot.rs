@@ -2,9 +2,9 @@
 
 mod common;
 
+use bootbewi_auth::{AuthError, DecodeError, Mcu, Product};
+use bootbewi_boot_auth::{BootPolicy, Refusal, UnsignedBoot, Verdict, boot_proof};
 use common::*;
-use iobewi_firmware_auth::{AuthError, DecodeError, Mcu, Product};
-use iobewi_firmware_bootauth::{BootPolicy, Refusal, UnsignedBoot, Verdict, boot_proof};
 
 const SLOT: usize = 0;
 
@@ -79,7 +79,7 @@ fn a_proof_without_its_commit_word_is_truncated() {
 #[test]
 fn a_damaged_proof_is_corrupt_wherever_the_damage_is() {
     let base = SLOTS[SLOT].proof_offset();
-    let total = boot_proof::payload_len(iobewi_firmware_auth::Algorithm::RsaPss3072Sha256);
+    let total = boot_proof::payload_len(bootbewi_auth::Algorithm::RsaPss3072Sha256);
     for (what, offset, mask) in [
         ("magic", 0u32, 0x01u8),
         ("version", 4, 0x01),
@@ -111,7 +111,7 @@ fn a_truncated_sector_tail_is_corrupt_not_accepted() {
 fn resealed(flash: &mut MemFlash, offset: u32, mask: u8) {
     let base = SLOTS[SLOT].proof_offset();
     flash.flip(base + offset, mask);
-    let total = boot_proof::payload_len(iobewi_firmware_auth::Algorithm::RsaPss3072Sha256);
+    let total = boot_proof::payload_len(bootbewi_auth::Algorithm::RsaPss3072Sha256);
     let head = flash.peek(base, boot_proof::OFF_CRC).to_vec();
     let payload = flash.peek(base + 20, total).to_vec();
     let crc = boot_proof::crc(&head, &payload);
@@ -198,7 +198,7 @@ fn a_proof_for_another_target_is_refused() {
     for (what, m, expected) in [
         (
             "product",
-            iobewi_firmware_auth::Manifest {
+            bootbewi_auth::Manifest {
                 product: Product::new("someone-else").unwrap(),
                 ..base
             },
@@ -206,7 +206,7 @@ fn a_proof_for_another_target_is_refused() {
         ),
         (
             "mcu",
-            iobewi_firmware_auth::Manifest {
+            bootbewi_auth::Manifest {
                 mcu: Mcu::Esp32C3,
                 ..base
             },
@@ -214,7 +214,7 @@ fn a_proof_for_another_target_is_refused() {
         ),
         (
             "variant",
-            iobewi_firmware_auth::Manifest {
+            bootbewi_auth::Manifest {
                 hw_variant: 7,
                 ..base
             },
@@ -222,7 +222,7 @@ fn a_proof_for_another_target_is_refused() {
         ),
         (
             "security version",
-            iobewi_firmware_auth::Manifest {
+            bootbewi_auth::Manifest {
                 security_version: 0,
                 ..base
             },
@@ -276,8 +276,7 @@ fn a_proof_with_the_wrong_algorithm_is_refused() {
     let mut head = flash.peek(base, boot_proof::HEADER_LEN).to_vec();
     head[6] = 1;
     head[8..12].copy_from_slice(
-        &(boot_proof::payload_len(iobewi_firmware_auth::Algorithm::EcdsaP256Sha256) as u32)
-            .to_le_bytes(),
+        &(boot_proof::payload_len(bootbewi_auth::Algorithm::EcdsaP256Sha256) as u32).to_le_bytes(),
     );
     flash.poke(base, &head);
     assert_eq!(refused(admit(&mut flash)), Refusal::AlgorithmNotAllowed);
@@ -328,9 +327,9 @@ fn the_unsigned_profile_reads_no_proof_and_admits() {
 
 #[test]
 fn a_verified_profile_needs_pins_and_variants() {
-    use iobewi_firmware_bootauth::ConfigError;
-    use iobewi_firmware_bootauth::host::{HostRsaVerifier, HostSha256};
-    type V<'a> = iobewi_firmware_bootauth::VerifiedBoot<'a, HostRsaVerifier, HostSha256>;
+    use bootbewi_boot_auth::ConfigError;
+    use bootbewi_boot_auth::host::{HostRsaVerifier, HostSha256};
+    type V<'a> = bootbewi_boot_auth::VerifiedBoot<'a, HostRsaVerifier, HostSha256>;
     assert!(matches!(
         V::new(target(), &[], HostRsaVerifier),
         Err(ConfigError::NoPins)
@@ -339,7 +338,7 @@ fn a_verified_profile_needs_pins_and_variants() {
         V::new(target(), &[[0; 32]], HostRsaVerifier),
         Err(ConfigError::ZeroPin)
     ));
-    let no_variants = iobewi_firmware_auth::Target {
+    let no_variants = bootbewi_auth::Target {
         hw_variants: &[],
         ..target()
     };
@@ -353,8 +352,8 @@ fn a_verified_profile_needs_pins_and_variants() {
 fn the_reference_verifier_is_as_strict_as_the_rom_about_the_salt_length() {
     // The ROM refuses salt lengths other than 32 (measured on an ESP32-S3); the host reference
     // used by these tests must agree, or they would accept proofs the bootloader refuses.
-    use iobewi_firmware_auth::{SignatureVerifier, manifest::signed_bytes};
-    use iobewi_firmware_bootauth::host::HostRsaVerifier;
+    use bootbewi_auth::{SignatureVerifier, manifest::signed_bytes};
+    use bootbewi_boot_auth::host::HostRsaVerifier;
     use rsa::{Pss, sha2::Sha256};
     let signer = key_a();
     let m = manifest(signer, &image(100, 1));

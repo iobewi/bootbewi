@@ -2,7 +2,7 @@
 #![cfg(feature = "soft-sha256")]
 #![forbid(unsafe_code)]
 
-use iobewi_firmware_bootauth::{Sha256Stream, SoftSha256};
+use bootbewi_boot_auth::{Sha256Stream, SoftSha256};
 use sha2::{Digest, Sha256};
 
 fn hex(d: [u8; 32]) -> String {

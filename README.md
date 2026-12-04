@@ -35,7 +35,7 @@ and refused images stop the boot with a UART0 diagnostic. Each APP keeps its fin
 
 ## Flash access
 
-The workspace's `iobewi-esp-flash` crate owns physical flash operations. BootBeWI
+The workspace's `bootbewi-esp-flash` crate owns physical flash operations. BootBeWI
 takes one ROM-backed `BootFlash` to read the table and application image.
 The flash owner's programming and erase APIs check alignment and flash bounds
 before calling the ROM.
@@ -63,8 +63,8 @@ Applications read the same authoritative `partitions.bin` as the bootloader.
 
 ## Console
 
-The workspace owns the portable `iobewi-console` contract and the
-`iobewi-esp-console` adapter. Both the second stage and the S3 runtime use
+The workspace owns the portable `bootbewi-console` contract and the
+`bootbewi-esp-console` adapter. Both the second stage and the S3 runtime use
 the configured primary transport, UART0 in the reference builds. Product
 code in the single-image runtime receives this console in `Services::console`
 and can use the `Console` byte-output contract or its `Writer` adapter
@@ -117,7 +117,7 @@ Use the host tool to generate or inspect a boot proof. The `sign` command
 writes a 4 KiB sector to `OUT_PREFIX.boot-proof.bin`.
 
 ```sh
-cargo run -p iobewi-firmware-bootauth --features host-sign --example boot_proof_pack -- \
+cargo run -p bootbewi-boot-auth --features host-sign --example boot_proof_pack -- \
   sign KEY.pem APP.bin PRODUCT esp32s3 VARIANT SECURITY_VERSION OUT_PREFIX
 ```
 
@@ -128,14 +128,14 @@ format version.
 
 | Crate | Responsibility |
 | --- | --- |
-| [`iobewi-esp-boot`](crates/esp-boot) | ESP32 ROM adapters, load memory maps, and hardware verification backends |
-| [`iobewi-firmware-image`](crates/image) | ESP application image validation and shared region and checksum primitives |
-| [`iobewi-firmware-auth`](crates/auth) | Signed manifest format and trust checks |
-| [`iobewi-firmware-bootauth`](crates/bootauth) | Reading and verifying the proof at the end of the selected APP partition |
-| [`iobewi-esp-flash`](crates/flash) | Exclusive physical flash access in the bootloader and applications |
-| [`iobewi-console`](crates/console) | Platform-independent console contract and buffers |
-| [`iobewi-esp-console`](crates/esp-console) | ESP32 console transports and diagnostics |
-| [`iobewi-config-space`](crates/config-space) | Generic persistent storage for named component data on EKV |
+| [`bootbewi-esp-boot`](crates/esp-boot) | ESP32 ROM adapters, load memory maps, and hardware verification backends |
+| [`bootbewi-image`](crates/image) | ESP application image validation and shared region and checksum primitives |
+| [`bootbewi-auth`](crates/auth) | Signed manifest format and trust checks |
+| [`bootbewi-boot-auth`](crates/bootauth) | Reading and verifying the proof at the end of the selected APP partition |
+| [`bootbewi-esp-flash`](crates/flash) | Exclusive physical flash access in the bootloader and applications |
+| [`bootbewi-console`](crates/console) | Platform-independent console contract and buffers |
+| [`bootbewi-esp-console`](crates/esp-console) | ESP32 console transports and diagnostics |
+| [`bootbewi-config-space`](crates/config-space) | Generic persistent storage for named component data on EKV |
 
 The workspace owns ConfigSpace core, imported from
 [`rust-mcu-libs` at `79ce788`](https://github.com/iobewi/rust-mcu-libs/tree/79ce788a6bda7b1e31211aedce8e05b97ebd37cc/common/config/space).

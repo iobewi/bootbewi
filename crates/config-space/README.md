@@ -1,4 +1,4 @@
-# iobewi-config-space
+# bootbewi-config-space
 
 Portable `no_std` persistence for named component data. Each component declares
 a name and a byte budget, then stores an opaque value. Application settings and
@@ -59,11 +59,11 @@ chose to continue development. Only the known `power_fail_qualification` test
 is ignored automatically. It remains runnable, and CLI reproducers still fail:
 
 ```sh
-cargo test -p iobewi-config-space
-cargo run -p iobewi-config-space --example qualify_ekv -- wear
-cargo run -p iobewi-config-space --example qualify_ekv -- cuts
-cargo run -p iobewi-config-space --example qualify_ekv -- reproduce
-cargo test -p iobewi-config-space --example qualify_ekv power_fail_qualification -- --ignored --nocapture
+cargo test -p bootbewi-config-space
+cargo run -p bootbewi-config-space --example qualify_ekv -- wear
+cargo run -p bootbewi-config-space --example qualify_ekv -- cuts
+cargo run -p bootbewi-config-space --example qualify_ekv -- reproduce
+cargo test -p bootbewi-config-space --example qualify_ekv power_fail_qualification -- --ignored --nocapture
 ```
 
 A green CI does not qualify power-fail recovery. See

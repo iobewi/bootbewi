@@ -1,5 +1,5 @@
 [package]
-name = "iobewi-config-space"
+name = "bootbewi-config-space"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

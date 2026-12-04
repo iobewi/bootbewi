@@ -16,8 +16,8 @@
 //! record. Nothing here decides authenticity: the CRC only tells a damaged record from a
 //! forged one (different log, same refusal).
 
-use iobewi_firmware_auth::Algorithm;
-use iobewi_firmware_auth::manifest::MANIFEST_LEN;
+use bootbewi_auth::Algorithm;
+use bootbewi_auth::manifest::MANIFEST_LEN;
 
 /// Four-byte format marker for a Boot Proof record.
 pub const MAGIC: [u8; 4] = *b"BPRF";
@@ -27,7 +27,7 @@ pub const OFF_CRC: usize = 12;
 pub const OFF_COMMIT: usize = 16;
 /// Balanced bits: a partly programmed word is never this value.
 pub const COMMIT: u32 = 0x5AC3_A53C;
-pub const SECTOR: usize = iobewi_firmware_image::PROOF_SECTOR_SIZE as usize;
+pub const SECTOR: usize = bootbewi_image::PROOF_SECTOR_SIZE as usize;
 /// Largest payload (RSA-PSS 3072): envelope 460 + key 776.
 pub const MAX_PAYLOAD: usize = MANIFEST_LEN + 384 + 776;
 
@@ -89,8 +89,8 @@ pub fn classify(header: &[u8; HEADER_LEN]) -> Header {
 
 /// CRC32 of header bytes 0..12 followed by the payload.
 pub fn crc(header: &[u8], payload: &[u8]) -> u32 {
-    let first = iobewi_firmware_image::crc32_le(u32::MAX, &header[..OFF_CRC]);
-    iobewi_firmware_image::crc32_le(first, payload)
+    let first = bootbewi_image::crc32_le(u32::MAX, &header[..OFF_CRC]);
+    bootbewi_image::crc32_le(first, payload)
 }
 
 /// The three flash commands that write a proof, in the order they must run.

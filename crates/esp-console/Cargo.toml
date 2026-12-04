@@ -1,5 +1,5 @@
 [package]
-name = "iobewi-esp-console"
+name = "bootbewi-esp-console"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -8,7 +8,7 @@ repository.workspace = true
 description = "ESP console connector: the platform's primary console (UART0, USB Serial/JTAG or none) and optional secondary UARTs"
 
 [features]
-# The primary console is `IOBEWI_CONSOLE_PRIMARY` (iobewi-console, default uart0); exactly one
+# The primary console is `IOBEWI_CONSOLE_PRIMARY` (bootbewi-console, default uart0); exactly one
 # `primary-*` feature must agree with it, or the build fails. UART0 is the default; another
 # transport needs `default-features = false` on the dependency.
 default = ["primary-uart0", "lock"]
@@ -35,7 +35,7 @@ ring-stats = ["ring"]
 uart-secondary = ["dep:esp-hal", "dep:critical-section"]
 
 [dependencies]
-iobewi-console = { path = "../console", features = ["log"] }
+bootbewi-console = { path = "../console", features = ["log"] }
 critical-section = { version = "1.2", optional = true }
 esp-hal = { version = "~1.2", default-features = false, optional = true }
 esp-println = { version = "~0.18", default-features = false, optional = true }

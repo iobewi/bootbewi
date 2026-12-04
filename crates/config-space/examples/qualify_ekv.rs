@@ -1,5 +1,5 @@
 //! Host qualification of EKV itself, without ConfigSpace framing or ESP drivers.
-//! `cargo run -p iobewi-config-space --example qualify_ekv -- wear|cuts|reproduce`
+//! `cargo run -p bootbewi-config-space --example qualify_ekv -- wear|cuts|reproduce`
 //! A failed persistence gate returns exit code 1; compiling this example is not
 //! equivalent to running it. No image produced here is a deployed flash format.
 use core::{
@@ -475,7 +475,7 @@ mod tests {
         profile();
         cuts().unwrap();
     }
-    use iobewi_config_space::{
+    use bootbewi_config_space::{
         Budget, ConfigBackend, ConfigManager,
         storage::{AdmissionError, SpaceSpec, Store},
     };
@@ -671,7 +671,7 @@ mod tests {
         mem.0.borrow_mut().operations.clear();
         assert!(matches!(
             run(store.backend().commit("ota", b"overflow")),
-            Err(iobewi_config_space::storage::Error::GenerationOverflow)
+            Err(bootbewi_config_space::storage::Error::GenerationOverflow)
         ));
         assert!(mem.0.borrow().operations.is_empty());
         assert_eq!(

@@ -2,7 +2,7 @@
 //! protocol. Run with:
 //!
 //! ```text
-//! RUSTFLAGS="--cfg loom" cargo test -p iobewi-console --release --test ring_loom
+//! RUSTFLAGS="--cfg loom" cargo test -p bootbewi-console --release --test ring_loom
 //! ```
 //!
 //! Every scenario freezes the ring from an "emergency" thread while other threads deposit and
@@ -14,7 +14,7 @@
 //! must then fail (they are run that way once to prove the model is sensitive).
 #![cfg(loom)]
 
-use iobewi_console::ring::{Claim, Deposit, FreezeError, Platform, Ring};
+use bootbewi_console::ring::{Claim, Deposit, FreezeError, Platform, Ring};
 use loom::{
     cell::Cell,
     sync::{Arc, Mutex},

@@ -3,13 +3,13 @@
 
 use std::sync::OnceLock;
 
-use iobewi_firmware_auth::{
+use bootbewi_auth::{
     Algorithm, ImageFormat, KeyId, Manifest, Mcu, Product, Target, manifest::MANIFEST_LEN,
 };
-use iobewi_firmware_bootauth::host::{HostKey, HostRsaVerifier, HostSha256};
-use iobewi_firmware_bootauth::{IoError, SlotRead, VerifiedBoot, boot_proof};
-use iobewi_firmware_image::Digest;
-use iobewi_firmware_image::Partition;
+use bootbewi_boot_auth::host::{HostKey, HostRsaVerifier, HostSha256};
+use bootbewi_boot_auth::{IoError, SlotRead, VerifiedBoot, boot_proof};
+use bootbewi_image::Digest;
+use bootbewi_image::Partition;
 use sha2::{Digest as _, Sha256};
 
 pub const BASE: u32 = 0x20000;

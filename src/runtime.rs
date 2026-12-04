@@ -5,15 +5,15 @@ use core::{
     task::{Context, Poll, Waker},
 };
 
-use ekv::flash::{Flash, PageID};
-use embedded_storage::nor_flash::{ErrorType, NorFlash, ReadNorFlash};
-pub use iobewi_config_space::storage::SpaceSpec;
-use iobewi_config_space::{
+pub use bootbewi_config_space::storage::SpaceSpec;
+use bootbewi_config_space::{
     ConfigManager,
     storage::{EkvBackend, PAGE_SIZE, Store},
 };
-pub use iobewi_esp_console::{Console, Primary, Writer};
-use iobewi_esp_flash::{EspFlash, SharedFlash};
+pub use bootbewi_esp_console::{Console, Primary, Writer};
+use bootbewi_esp_flash::{EspFlash, SharedFlash};
+use ekv::flash::{Flash, PageID};
+use embedded_storage::nor_flash::{ErrorType, NorFlash, ReadNorFlash};
 
 use crate::{PartitionTable, TABLE_LEN, TableError};
 
@@ -68,15 +68,15 @@ pub fn run<E>(
 ) -> Result<(), Error<E>> {
     trace("watchdogs");
     // SAFETY: this is the ROM-loaded entry path. No application or second core runs.
-    unsafe { iobewi_esp_boot::hw::clear_flashboot_watchdogs() };
+    unsafe { bootbewi_esp_boot::hw::clear_flashboot_watchdogs() };
     trace("hal");
     let peripherals = esp_hal::init(esp_hal::Config::default());
     trace("heap");
     esp_alloc::heap_allocator!(size: 16 * 1024);
     core::hint::black_box(&geometry::STAMP);
-    core::hint::black_box(&iobewi_esp_console::STAMP);
+    core::hint::black_box(&bootbewi_esp_console::STAMP);
     trace("flash-owner");
-    let flash = iobewi_esp_flash::init(peripherals.FLASH);
+    let flash = bootbewi_esp_flash::init(peripherals.FLASH);
     trace("rng");
     let random_seed = esp_hal::rng::Rng::new().random();
     let mut context = Context::from_waker(Waker::noop());
@@ -124,7 +124,7 @@ async fn start<E>(
         // Initial provisioning is allowed only on wholly erased flash.
         if !matches!(
             error,
-            iobewi_config_space::storage::Error::Mount(ekv::MountError::Corrupted)
+            bootbewi_config_space::storage::Error::Mount(ekv::MountError::Corrupted)
         ) || !region.is_blank().await.map_err(|_| Error::Flash)?
         {
             return Err(Error::ConfigMount);

@@ -1,6 +1,6 @@
 # ESP32 console connector
 
-Physical console for ESP32-C3 and ESP32-S3, built on `esp-println` and the portable contract of `iobewi-console`. It does **not** install a competing global logger.
+Physical console for ESP32-C3 and ESP32-S3, built on `esp-println` and the portable contract of `bootbewi-console`. It does **not** install a competing global logger.
 
 ## Primary console
 
@@ -33,7 +33,7 @@ One transport per image, chosen at build time:
 
 The variable is the platform's setting and the feature is how this crate implements it (`esp-println` selects its transport by Cargo feature and cannot switch at run time). They must agree: otherwise the build fails. `uart1` as primary, no feature, or two features are compile errors; there is no silent fallback. The default features are `primary-uart0` and `lock` (below); a transport other than UART0, or no lock (the bootloader), needs `default-features = false` on the dependency.
 
-An image keeps `core::hint::black_box(&iobewi_esp_console::STAMP)` to identify the configured transport in the binary.
+An image keeps `core::hint::black_box(&bootbewi_esp_console::STAMP)` to identify the configured transport in the binary.
 
 ## Application ring (feature `ring`)
 
@@ -42,7 +42,7 @@ For applications: `install(UART0, tx_pin, config)` starts a 2 KiB transmit ring 
 ## Logger
 
 ```rust
-iobewi_log::install(iobewi_esp_console::console_print, "my_application");
+iobewi_log::install(bootbewi_esp_console::console_print, "my_application");
 ```
 
 `console_print` writes `LEVEL - message` on the primary console. Other libraries emit through the `log` facade and initialise no logger. Filtering, capture and distribution stay in `common/log/core`.

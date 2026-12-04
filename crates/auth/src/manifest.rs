@@ -22,7 +22,7 @@
 //! envelope is the manifest followed by the signature (64 bytes for ECDSA).
 
 use crate::error::DecodeError;
-use iobewi_firmware_image::Digest;
+use bootbewi_image::Digest;
 use sha2::{Digest as _, Sha256};
 
 pub const MAGIC: [u8; 4] = *b"IAM1";

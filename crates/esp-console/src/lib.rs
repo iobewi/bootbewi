@@ -12,8 +12,8 @@
 //! `primary-*` feature of this crate implements it. They must agree, and the transport must
 //! exist on the chip; anything else is a compile error, never a silent fallback.
 
-use iobewi_console::ConsoleBackend;
-pub use iobewi_console::{Console, Writer};
+use bootbewi_console::ConsoleBackend;
+pub use bootbewi_console::{Console, Writer};
 
 #[cfg(all(
     any(feature = "esp32c3", feature = "esp32s3"),
@@ -21,7 +21,7 @@ pub use iobewi_console::{Console, Writer};
     feature = "primary-usb-serial-jtag"
 ))]
 compile_error!(
-    "iobewi-esp-console: `primary-uart0` and `primary-usb-serial-jtag` are both enabled; use default-features = false to pick one"
+    "bootbewi-esp-console: `primary-uart0` and `primary-usb-serial-jtag` are both enabled; use default-features = false to pick one"
 );
 #[cfg(all(
     any(feature = "esp32c3", feature = "esp32s3"),
@@ -29,7 +29,7 @@ compile_error!(
     any(feature = "primary-uart0", feature = "primary-usb-serial-jtag")
 ))]
 compile_error!(
-    "iobewi-esp-console: `primary-none` is enabled with another primary console; use default-features = false to pick one"
+    "bootbewi-esp-console: `primary-none` is enabled with another primary console; use default-features = false to pick one"
 );
 #[cfg(all(
     any(feature = "esp32c3", feature = "esp32s3"),
@@ -40,16 +40,16 @@ compile_error!(
     ))
 ))]
 compile_error!(
-    "iobewi-esp-console: select a primary console feature (primary-uart0, primary-usb-serial-jtag or primary-none)"
+    "bootbewi-esp-console: select a primary console feature (primary-uart0, primary-usb-serial-jtag or primary-none)"
 );
 #[cfg(all(feature = "esp32c3", feature = "esp32s3"))]
-compile_error!("iobewi-esp-console: select exactly one ESP target feature");
+compile_error!("bootbewi-esp-console: select exactly one ESP target feature");
 #[cfg(all(feature = "ring", feature = "lock"))]
 compile_error!(
-    "iobewi-esp-console: `ring` and `lock` exclude each other; use default-features = false"
+    "bootbewi-esp-console: `ring` and `lock` exclude each other; use default-features = false"
 );
 #[cfg(all(feature = "ring", not(feature = "primary-uart0")))]
-compile_error!("iobewi-esp-console: `ring` is the UART0 console; it needs `primary-uart0`");
+compile_error!("bootbewi-esp-console: `ring` is the UART0 console; it needs `primary-uart0`");
 
 /// The transport this build implements.
 pub const IMPLEMENTED: ConsoleBackend = if cfg!(feature = "primary-usb-serial-jtag") {
@@ -62,17 +62,17 @@ pub const IMPLEMENTED: ConsoleBackend = if cfg!(feature = "primary-usb-serial-jt
 
 // The primary console of an image is a platform property, not a choice of this crate.
 const _: () = assert!(
-    !matches!(iobewi_console::PRIMARY, ConsoleBackend::Uart(n) if n != 0),
+    !matches!(bootbewi_console::PRIMARY, ConsoleBackend::Uart(n) if n != 0),
     "IOBEWI_CONSOLE_PRIMARY: only UART0 can be the primary console on ESP32 (the ROM console); other UARTs are secondary consoles"
 );
 const _: () = assert!(
-    iobewi_console::PRIMARY.same(IMPLEMENTED),
-    "IOBEWI_CONSOLE_PRIMARY does not match the primary-* feature of iobewi-esp-console: change one so that both name the same console"
+    bootbewi_console::PRIMARY.same(IMPLEMENTED),
+    "IOBEWI_CONSOLE_PRIMARY does not match the primary-* feature of bootbewi-esp-console: change one so that both name the same console"
 );
 
 /// Greppable stamp of the platform's primary console. An image keeps it with
-/// `core::hint::black_box(iobewi_esp_console::STAMP)`; `esp_console.py` compares the images.
-pub use iobewi_console::STAMP;
+/// `core::hint::black_box(bootbewi_esp_console::STAMP)`; `esp_console.py` compares the images.
+pub use bootbewi_console::STAMP;
 
 /// Bytes written per lock acquisition. With the `lock` feature each chunk is atomic and masks
 /// interrupts for its whole transmission: esp-println flushes the UART (ROM `uart_tx_flush`)
@@ -131,7 +131,7 @@ pub use esp_println::{print, println};
 #[cfg(any(feature = "esp32c3", feature = "esp32s3"))]
 fn write_line(args: core::fmt::Arguments<'_>) {
     use core::fmt::Write as _;
-    let mut line = iobewi_console::LineBuf::<LINE>::new();
+    let mut line = bootbewi_console::LineBuf::<LINE>::new();
     let _ = line.write_fmt(args);
     line.finish();
     Primary.write_bytes(line.as_bytes());

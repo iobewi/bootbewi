@@ -1,5 +1,5 @@
 [package]
-name = "iobewi-esp-boot"
+name = "bootbewi-esp-boot"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -12,15 +12,15 @@ default = []
 esp32c3 = []
 esp32s3 = []
 # ROM SHA-256 and RSA-PSS 3072 for the verified boot profile (issue #91).
-rom-verify = ["dep:iobewi-firmware-auth", "dep:iobewi-firmware-bootauth"]
+rom-verify = ["dep:bootbewi-auth", "dep:bootbewi-boot-auth"]
 # Which SHA-256 the verified boot profile uses. By default the ROM's (`RomSha256`); `sha-hal` is the
 # `esp-hal` driver of the SHA peripheral, `sha-soft` the portable software one. At most one.
 sha-hal = ["rom-verify", "dep:esp-hal", "esp-hal/unstable", "dep:nb"]
-sha-soft = ["rom-verify", "iobewi-firmware-bootauth/soft-sha256"]
+sha-soft = ["rom-verify", "bootbewi-boot-auth/soft-sha256"]
 [dependencies]
-iobewi-firmware-image = { path = "../image", default-features = false }
-iobewi-firmware-auth = { path = "../auth", optional = true }
-iobewi-firmware-bootauth = { path = "../bootauth", optional = true }
+bootbewi-image = { path = "../image", default-features = false }
+bootbewi-auth = { path = "../auth", optional = true }
+bootbewi-boot-auth = { path = "../bootauth", optional = true }
 esp-hal = { version = "~1.2", default-features = false, optional = true }
 nb = { version = "1", optional = true }
 

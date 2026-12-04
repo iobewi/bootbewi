@@ -31,15 +31,15 @@ path = "examples/runtime-smoke/main.rs"
 required-features = ["runtime-s3"]
 
 [features]
-firmware = ["dep:esp-hal", "dep:iobewi-esp-boot", "dep:iobewi-esp-flash", "iobewi-esp-flash/boot-rom", "dep:iobewi-esp-console"]
-esp32c3 = ["firmware", "esp-hal/esp32c3", "iobewi-esp-boot/esp32c3", "iobewi-esp-console/esp32c3"]
-esp32s3 = ["firmware", "esp-hal/esp32s3", "iobewi-esp-boot/esp32s3", "iobewi-esp-console/esp32s3"]
-verified-boot = ["firmware", "iobewi-esp-boot/rom-verify", "dep:iobewi-firmware-auth", "dep:iobewi-firmware-bootauth"]
+firmware = ["dep:esp-hal", "dep:bootbewi-esp-boot", "dep:bootbewi-esp-flash", "bootbewi-esp-flash/boot-rom", "dep:bootbewi-esp-console"]
+esp32c3 = ["firmware", "esp-hal/esp32c3", "bootbewi-esp-boot/esp32c3", "bootbewi-esp-console/esp32c3"]
+esp32s3 = ["firmware", "esp-hal/esp32s3", "bootbewi-esp-boot/esp32s3", "bootbewi-esp-console/esp32s3"]
+verified-boot = ["firmware", "bootbewi-esp-boot/rom-verify", "dep:bootbewi-auth", "dep:bootbewi-boot-auth"]
 runtime-s3 = [
     "dep:ekv", "dep:embedded-storage", "dep:esp-alloc", "dep:esp-hal",
-    "esp-hal/esp32s3", "esp-alloc/esp32s3", "dep:iobewi-config-space",
-    "dep:iobewi-esp-boot", "iobewi-esp-boot/esp32s3", "dep:iobewi-esp-flash",
-    "iobewi-esp-flash/esp32s3", "dep:iobewi-esp-console", "iobewi-esp-console/esp32s3",
+    "esp-hal/esp32s3", "esp-alloc/esp32s3", "dep:bootbewi-config-space",
+    "dep:bootbewi-esp-boot", "bootbewi-esp-boot/esp32s3", "dep:bootbewi-esp-flash",
+    "bootbewi-esp-flash/esp32s3", "dep:bootbewi-esp-console", "bootbewi-esp-console/esp32s3",
 ]
 runtime-diagnostics = ["runtime-s3"]
 diag-panic = []
@@ -48,16 +48,16 @@ diag-panic = []
 ekv = { version = "=1.0.0", default-features = false, optional = true }
 embedded-storage = { version = "0.3.1", optional = true }
 esp-alloc = { version = "~0.11", default-features = false, features = ["global-allocator", "compat"], optional = true }
-iobewi-config-space = { path = "crates/config-space", optional = true }
+bootbewi-config-space = { path = "crates/config-space", optional = true }
 md-5 = { version = "0.10", default-features = false }
 esp-hal = { version = "~1.2", default-features = false, features = ["rt"], optional = true }
-iobewi-esp-console = { path = "crates/esp-console", default-features = false, features = ["primary-uart0"], optional = true }
+bootbewi-esp-console = { path = "crates/esp-console", default-features = false, features = ["primary-uart0"], optional = true }
 iobewi-firmware-layout = { git = "https://github.com/iobewi/rust-mcu-libs", rev = "79ce788a6bda7b1e31211aedce8e05b97ebd37cc" }
-iobewi-esp-boot = { path = "crates/esp-boot", optional = true }
-iobewi-esp-flash = { path = "crates/flash", optional = true }
-iobewi-firmware-image = { path = "crates/image" }
-iobewi-firmware-auth = { path = "crates/auth", optional = true }
-iobewi-firmware-bootauth = { path = "crates/bootauth", optional = true }
+bootbewi-esp-boot = { path = "crates/esp-boot", optional = true }
+bootbewi-esp-flash = { path = "crates/flash", optional = true }
+bootbewi-image = { path = "crates/image" }
+bootbewi-auth = { path = "crates/auth", optional = true }
+bootbewi-boot-auth = { path = "crates/bootauth", optional = true }
 
 [profile.bootloader]
 inherits = "release"

@@ -1,7 +1,7 @@
 //! Portable planning contract for security-floor promotion, not an integrated
 //! anti-rollback implementation. The platform supplies authenticated identity,
 //! durable confirmation and protected persistence. No flash format is defined.
-use iobewi_firmware_image::Digest;
+use bootbewi_image::Digest;
 
 /// Confirmation observed independently from durable boot metadata. The version
 /// must come from a verified manifest bound to `running`, never from request data.

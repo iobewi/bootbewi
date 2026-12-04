@@ -2,11 +2,11 @@
 
 use core::marker::PhantomData;
 
-use iobewi_firmware_auth::{
+use bootbewi_auth::{
     DecodeError, KeyId, RawManifest, SignatureVerifier, Target, VerifyError,
     manifest::{MANIFEST_LEN, signed_bytes},
 };
-use iobewi_firmware_image::Partition;
+use bootbewi_image::Partition;
 
 use crate::boot_proof::{self, Header};
 use crate::traits::{Aligned, Sha256Stream, SlotRead};

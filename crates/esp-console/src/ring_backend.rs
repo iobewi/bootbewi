@@ -15,8 +15,12 @@
 //! * **physical transmission**: [`flush`] returns `true` once the ring is empty and the UART said
 //!   `TxDone`; it waits (bounded) and is for thread context.
 //!
-//! The panic path ([`emergency`]) never takes the critical section: see `iobewi_console::ring`.
+//! The panic path ([`emergency`]) never takes the critical section: see `bootbewi_console::ring`.
 
+use bootbewi_console::{
+    LineBuf,
+    ring::{Claim, Deposit, FreezeError, Platform, Pump, Ring},
+};
 use core::{
     cell::RefCell,
     fmt::Write as _,
@@ -31,10 +35,6 @@ use esp_hal::{
     system::Cpu,
     time::Instant,
     uart::{Config, ConfigError, Uart, UartInterrupt},
-};
-use iobewi_console::{
-    LineBuf,
-    ring::{Claim, Deposit, FreezeError, Platform, Pump, Ring},
 };
 
 /// Size of the transmit ring.
